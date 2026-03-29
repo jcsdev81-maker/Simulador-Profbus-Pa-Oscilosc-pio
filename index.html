@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>PROFIBUS PA — Analisador de Sinal</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+:root {
+  --bg0:#07100d; --bg1:#0d1a15; --bg2:#122018; --bg3:#1a2e22;
+  --surface:#0f1e17; --surface2:#162a1f;
+  --green:#00e87a; --green2:#00b85f; --green3:#007a3f;
+  --green-dim:rgba(0,232,122,0.12); --green-dim2:rgba(0,232,122,0.06);
+  --amber:#f5a623; --amber-dim:rgba(245,166,35,0.15);
+  --red:#ff4444;   --red-dim:rgba(255,68,68,0.15);
+  --blue:#4da6ff;  --blue-dim:rgba(77,166,255,0.12);
+  --text:#d4f0e0; --text2:#7aaa8f; --text3:#3d6650;
+  --border:rgba(0,232,122,0.12); --border2:rgba(0,232,122,0.22);
+  --scope-bg:#040b07;
+  --mono:'JetBrains Mono',monospace; --sans:'DM Sans',sans-serif;
+  --r:8px; --rl:14px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{font-family:var(--sans);background:var(--bg0);color:var(--text);min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.025) 2px,rgba(0,0,0,0.025) 4px);}
+
+/* HEADER */
+.header{display:flex;align-items:center;justify-content:space-between;
+  padding:12px 20px;border-bottom:1px solid var(--border);
+  background:var(--bg1);gap:12px;flex-wrap:wrap;}
+.logo{display:flex;align-items:center;gap:10px;}
+.logo-badge{width:34px;height:34px;border-radius:8px;
+  background:linear-gradient(135deg,var(--green3),var(--green2));
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-size:11px;font-weight:700;color:#000;letter-spacing:-1px;}
+.logo-text{font-size:14px;font-weight:600;color:var(--text);}
+.logo-sub{font-size:10px;color:var(--text2);font-family:var(--mono);margin-top:1px;}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+.chip{font-size:10px;padding:3px 9px;border-radius:20px;font-family:var(--mono);font-weight:500;
+  display:inline-flex;align-items:center;gap:5px;border:1px solid;}
+.chip-g{background:rgba(0,184,95,0.12);color:var(--green);border-color:rgba(0,184,95,0.3);}
+.chip-y{background:var(--amber-dim);color:var(--amber);border-color:rgba(245,166,35,0.3);}
+.chip-r{background:var(--red-dim);color:var(--red);border-color:rgba(255,68,68,0.3);}
+.cdot{width:6px;height:6px;border-radius:50%;}
+.cdot-g{background:var(--green);box-shadow:0 0 6px var(--green);animation:pulse 2s infinite;}
+.cdot-y{background:var(--amber);}
+.cdot-r{background:var(--red);animation:blink 1s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+/* LAYOUT */
+.main{display:grid;grid-template-columns:1fr 340px;height:calc(100vh - 63px);}
+@media(max-width:900px){.main{grid-template-columns:1fr;height:auto;}}
+
+/* LEFT */
+.left{padding:12px 16px;overflow-y:auto;border-right:1px solid var(--border);}
+.left::-webkit-scrollbar{width:3px;}
+.left::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+
+.sec{font-size:9px;font-family:var(--mono);font-weight:500;color:var(--text3);
+  letter-spacing:.1em;text-transform:uppercase;margin-bottom:7px;padding-left:2px;}
+
+/* FAULT GRID */
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:5px;margin-bottom:12px;}
+.fbtn{font-size:11px;padding:6px 8px;border-radius:6px;border:1px solid var(--border);
+  background:var(--bg2);color:var(--text2);cursor:pointer;text-align:center;
+  font-family:var(--sans);line-height:1.3;transition:all .15s;}
+.fbtn:hover{border-color:var(--green2);color:var(--text);background:var(--bg3);}
+.fbtn.active{background:var(--green-dim);border-color:var(--green);color:var(--green);font-weight:500;}
+
+/* CONTROLS */
+.ctrl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;
+  padding:8px 10px;background:var(--bg1);border-radius:var(--r);border:1px solid var(--border);}
+.cg{display:flex;align-items:center;gap:5px;}
+.cl{font-size:10px;color:var(--text2);font-family:var(--mono);white-space:nowrap;}
+select{font-size:11px;padding:4px 7px;border-radius:5px;border:1px solid var(--border2);
+  background:var(--bg2);color:var(--text);font-family:var(--mono);cursor:pointer;outline:none;}
+select:focus{border-color:var(--green);}
+input[type=range]{width:68px;height:4px;cursor:pointer;accent-color:var(--green);}
+.fbz{margin-left:auto;font-size:10px;padding:5px 12px;border:1px solid var(--border2);
+  color:var(--text2);background:transparent;border-radius:5px;cursor:pointer;
+  font-family:var(--mono);transition:all .15s;}
+.fbz:hover{border-color:var(--green);color:var(--green);}
+.fbz.frozen{border-color:var(--amber);color:var(--amber);}
+
+/* SCOPE */
+.scope-wrap{display:flex;border:1px solid var(--border2);border-radius:var(--rl);
+  overflow:hidden;margin-bottom:12px;background:var(--scope-bg);}
+.yruler{width:54px;flex-shrink:0;background:#030806;border-right:1px solid rgba(0,232,122,0.18);}
+canvas#yRuler{display:block;}
+.scope-inner{flex:1;position:relative;min-width:0;}
+canvas#mainScope{display:block;width:100%;height:100%;}
+.sol{position:absolute;top:8px;left:8px;pointer-events:none;}
+.sor{position:absolute;top:8px;right:8px;pointer-events:none;text-align:right;}
+.sc{font-size:10px;color:var(--green);font-family:var(--mono);line-height:1.8;}
+.sc.w{color:var(--amber);} .sc.e{color:var(--red);}
+.sh{height:280px;}
+@media(max-width:600px){.sh{height:210px;}}
+
+/* METERS */
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+@media(max-width:500px){.mgrid{grid-template-columns:1fr;}}
+.mcard{background:var(--bg1);border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;}
+.mc-title{font-size:9px;font-family:var(--mono);color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px;}
+.vt{height:11px;border-radius:6px;background:var(--bg3);border:1px solid var(--border);position:relative;overflow:hidden;margin-bottom:4px;}
+.vf{height:100%;border-radius:6px;transition:width .4s,background .4s;}
+.vn{position:absolute;top:-3px;width:2px;height:17px;background:var(--amber);border-radius:1px;transition:left .4s;}
+.vtk{display:flex;justify-content:space-between;font-size:9px;color:var(--text3);font-family:var(--mono);}
+.bm{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+.bm:last-child{margin-bottom:0;}
+.bl{font-size:10px;color:var(--text2);font-family:var(--mono);width:58px;flex-shrink:0;}
+.bt{flex:1;height:8px;border-radius:4px;position:relative;
+  background:linear-gradient(to right,#3d0000 0%,#7a3500 35%,#003d1a 65%,#007a3f 100%);
+  border:1px solid var(--border);}
+.bn{position:absolute;top:-4px;width:3px;height:16px;background:#fff;border:1px solid #555;
+  border-radius:2px;transform:translateX(-50%);transition:left .4s;}
+.bv{font-size:11px;font-weight:500;font-family:var(--mono);width:72px;text-align:right;}
+
+/* METRIC CARDS */
+.mr{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:10px;}
+@media(max-width:700px){.mr{grid-template-columns:repeat(3,1fr);}}
+@media(max-width:380px){.mr{grid-template-columns:repeat(2,1fr);}}
+.mc2{background:var(--bg1);border:1px solid var(--border);border-radius:var(--r);padding:8px 9px;}
+.ml{font-size:9px;color:var(--text3);font-family:var(--mono);}
+.mv{font-size:13px;font-weight:600;font-family:var(--mono);margin-top:3px;}
+.ok{color:var(--green);} .wrn{color:var(--amber);} .err{color:var(--red);}
+
+/* BARGRAPH */
+.bgw{display:flex;gap:0;align-items:stretch;}
+.bgsc{display:flex;flex-direction:column;justify-content:space-between;
+  padding:0 8px 0 0;font-size:9px;color:var(--text3);font-family:var(--mono);text-align:right;flex-shrink:0;}
+.bgd{display:flex;gap:8px;align-items:flex-end;height:120px;flex:1;padding:0 4px;
+  border-bottom:1px solid var(--border);position:relative;}
+.bgcol{display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;min-width:0;}
+.bgbw{flex:1;display:flex;align-items:flex-end;width:100%;}
+.bgb{width:100%;border-radius:3px 3px 0 0;min-height:3px;transition:height .3s,background .3s;}
+.bga{font-size:9px;color:var(--text3);font-family:var(--mono);margin-top:3px;}
+.bgv{font-size:10px;font-weight:600;font-family:var(--mono);}
+
+/* TABS */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:10px;}
+.tab{font-size:11px;padding:7px 14px;cursor:pointer;color:var(--text2);
+  border-bottom:2px solid transparent;font-family:var(--mono);transition:all .15s;}
+.tab:hover{color:var(--text);}
+.tab.active{color:var(--green);border-bottom-color:var(--green);}
+.tc{display:none;} .tc.active{display:block;}
+
+/* QUAL */
+.qi{margin-bottom:8px;}
+.qh{display:flex;justify-content:space-between;font-size:10px;font-family:var(--mono);color:var(--text2);margin-bottom:3px;}
+.qtr{height:6px;border-radius:3px;background:var(--bg3);overflow:hidden;}
+.qf{height:100%;border-radius:3px;transition:width .5s;}
+
+/* AI PANEL */
+.ai-panel{display:flex;flex-direction:column;background:var(--bg1);
+  border-left:1px solid var(--border);height:100%;overflow:hidden;}
+@media(max-width:900px){.ai-panel{height:480px;border-left:none;border-top:1px solid var(--border);}}
+.ai-hdr{padding:12px 16px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.ai-ico{width:30px;height:30px;border-radius:8px;background:var(--blue-dim);
+  border:1px solid rgba(77,166,255,0.3);display:flex;align-items:center;justify-content:center;font-size:14px;}
+.ai-t{font-size:13px;font-weight:500;color:var(--text);}
+.ai-s{font-size:10px;color:var(--text2);font-family:var(--mono);}
+.ai-mb{margin-left:auto;font-size:9px;font-family:var(--mono);padding:3px 8px;border-radius:10px;
+  background:var(--blue-dim);color:var(--blue);border:1px solid rgba(77,166,255,0.25);}
+.ai-msgs{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px;}
+.ai-msgs::-webkit-scrollbar{width:3px;}
+.ai-msgs::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+.msg{display:flex;gap:8px;animation:fi .3s ease;}
+@keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.msg-u{flex-direction:row-reverse;}
+.mav{width:28px;height:28px;border-radius:8px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;font-family:var(--mono);}
+.mav-ai{background:var(--blue-dim);color:var(--blue);border:1px solid rgba(77,166,255,0.25);}
+.mav-u{background:var(--green-dim);color:var(--green);border:1px solid rgba(0,232,122,0.25);}
+.mb{max-width:86%;padding:9px 12px;border-radius:10px;font-size:12px;line-height:1.65;font-family:var(--sans);}
+.mb-ai{background:var(--bg2);border:1px solid var(--border);color:var(--text);border-radius:2px 10px 10px 10px;}
+.mb-u{background:var(--green-dim);border:1px solid rgba(0,232,122,0.2);color:var(--text);border-radius:10px 2px 10px 10px;}
+.mb strong{color:var(--green);font-weight:600;}
+.tag{display:inline-block;font-family:var(--mono);font-size:10px;padding:1px 6px;border-radius:4px;
+  margin:0 2px;background:var(--bg3);color:var(--green2);border:1px solid var(--border);}
+.wtag{background:var(--amber-dim);color:var(--amber);border-color:rgba(245,166,35,0.3);}
+.etag{background:var(--red-dim);color:var(--red);border-color:rgba(255,68,68,0.3);}
+.mt{font-size:9px;color:var(--text3);font-family:var(--mono);margin-top:3px;}
+.tdot{width:6px;height:6px;border-radius:50%;background:var(--text3);animation:td 1.2s infinite;}
+.tdot:nth-child(2){animation-delay:.2s;} .tdot:nth-child(3){animation-delay:.4s;}
+@keyframes td{0%,80%,100%{transform:scale(.6);opacity:.4}40%{transform:scale(1);opacity:1}}
+.typing{display:flex;align-items:center;gap:4px;padding:8px 0;}
+
+.ai-sugg{display:flex;gap:5px;flex-wrap:wrap;padding:8px 14px 0;flex-shrink:0;}
+.sbtn{font-size:10px;padding:4px 10px;border-radius:14px;border:1px solid var(--border2);
+  background:var(--bg2);color:var(--text2);cursor:pointer;font-family:var(--mono);
+  transition:all .15s;white-space:nowrap;}
+.sbtn:hover{border-color:var(--green);color:var(--green);background:var(--green-dim2);}
+
+.ai-inp{padding:10px 14px;border-top:1px solid var(--border);
+  display:flex;gap:8px;align-items:flex-end;flex-shrink:0;}
+textarea#aiIn{flex:1;background:var(--bg2);border:1px solid var(--border2);border-radius:8px;
+  color:var(--text);font-family:var(--sans);font-size:12px;padding:8px 10px;resize:none;
+  outline:none;min-height:38px;max-height:100px;line-height:1.5;transition:border-color .15s;}
+textarea#aiIn:focus{border-color:var(--green);}
+textarea#aiIn::placeholder{color:var(--text3);}
+.sndbtn{width:36px;height:36px;border-radius:8px;flex-shrink:0;
+  background:var(--green3);border:1px solid var(--green2);color:var(--green);
+  cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;transition:all .15s;}
+.sndbtn:hover{background:var(--green2);color:#000;}
+.sndbtn:disabled{opacity:.35;cursor:not-allowed;}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">
+    <div class="logo-badge">PA</div>
+    <div>
+      <div class="logo-text">PROFIBUS PA — Analisador de Sinal</div>
+      <div class="logo-sub">MBP IEC 61158-2 · 31.25 kbps · Vpk ±450 mV · Sinal real suavizado</div>
+    </div>
+  </div>
+  <div class="chips">
+    <span id="tlChip" class="chip chip-g"><span class="cdot cdot-g" id="tlDot"></span><span id="tlTxt">REDE OK</span></span>
+    <span class="chip chip-g">31.25 kbps</span>
+    <span id="vdcChip" class="chip chip-g">Vdc: 28.4 V</span>
+  </div>
+</div>
+
+<div class="main">
+
+<!-- ════ LEFT ════ -->
+<div class="left">
+
+  <div class="sec">Condição / Tipo de Falha</div>
+  <div class="fgrid" id="faultGrid">
+    <button class="fbtn active" data-fault="ideal">Sinal ideal</button>
+    <button class="fbtn" data-fault="missing_term">Term. ausente</button>
+    <button class="fbtn" data-fault="extra_term">Term. extra</button>
+    <button class="fbtn" data-fault="short_ab">Curto A-B</button>
+    <button class="fbtn" data-fault="short_shield">Curto B-Shield</button>
+    <button class="fbtn" data-fault="emi_low">EMI 50/60 Hz</button>
+    <button class="fbtn" data-fault="emi_high">EMI VFD</button>
+    <button class="fbtn" data-fault="reflection">Reflexão</button>
+    <button class="fbtn" data-fault="low_voltage">Tensão baixa</button>
+    <button class="fbtn" data-fault="water">Água/corrosão</button>
+    <button class="fbtn" data-fault="dup_addr">End. duplicado</button>
+    <button class="fbtn" data-fault="cable_long">Cabo longo</button>
+    <button class="fbtn" data-fault="jitter">Jitter excessivo</button>
+    <button class="fbtn" data-fault="noise_floor">Ruído de fundo</button>
+  </div>
+
+  <div class="ctrl">
+    <div class="cg"><span class="cl">MODO</span>
+      <select id="modeSelect">
+        <option value="diff">B−A Diff</option>
+        <option value="a">Linha A</option>
+        <option value="b">Linha B</option>
+        <option value="ab">A+B</option>
+      </select></div>
+    <div class="cg"><span class="cl">ESCALA Y</span>
+      <select id="scaleSelect">
+        <option value="200">±200mV</option>
+        <option value="500" selected>±500mV</option>
+        <option value="1000">±1000mV</option>
+      </select></div>
+    <div class="cg"><span class="cl">ZOOM X</span>
+      <input type="range" id="zoomSlider" min="1" max="5" step=".5" value="1">
+      <span class="cl" id="zoomVal">1×</span></div>
+    <div class="cg"><span class="cl">RUÍDO</span>
+      <input type="range" id="noiseSlider" min="0" max="100" step="5" value="15"></div>
+    <button class="fbz" id="freezeBtn">❚❚ FREEZE</button>
+  </div>
+
+  <div class="scope-wrap sh">
+    <div class="yruler"><canvas id="yRuler"></canvas></div>
+    <div class="scope-inner">
+      <canvas id="mainScope"></canvas>
+      <div class="sol">
+        <div class="sc" id="lblMode">B−A Diferencial</div>
+        <div class="sc" id="lblScale">±500 mV</div>
+        <div class="sc" id="lblTrig">TRIG AUTO</div>
+      </div>
+      <div class="sor">
+        <div class="sc" id="lblVpk">Vpk: ±450 mV</div>
+        <div class="sc" id="lblVpp">Vpp: 900 mV</div>
+        <div class="sc" id="lblIdle">Idle: 1.00 V</div>
+        <div class="sc" id="lblVdc2">Vdc: 28.4 V</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mgrid">
+    <div class="mcard">
+      <div class="mc-title">Tensão DC do Segmento</div>
+      <div class="vt"><div id="vdcFill" class="vf" style="width:75%;background:#007a3f;"></div><div id="vdcNeedle" class="vn" style="left:75%;"></div></div>
+      <div class="vtk"><span>0V</span><span>9V</span><span>18V</span><span>24V</span><span>32V</span></div>
+      <div style="margin-top:6px;font-size:13px;font-weight:600;font-family:var(--mono);" id="vdcVal" class="ok">28.4 V</div>
+    </div>
+    <div class="mcard">
+      <div class="mc-title">Qualidade do Sinal</div>
+      <div class="bm"><span class="bl">SNR</span><div class="bt"><div id="snrN" class="bn" style="left:80%;"></div></div><span class="bv ok" id="snrVal">24.1 dB</span></div>
+      <div class="bm"><span class="bl">Slope</span><div class="bt"><div id="slopeN" class="bn" style="left:75%;"></div></div><span class="bv ok" id="slopeVal">1.80 V/µs</span></div>
+      <div class="bm"><span class="bl">Jitter</span><div class="bt"><div id="jitterN" class="bn" style="left:90%;"></div></div><span class="bv ok" id="jitterVal">0.8 µs</span></div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="metrics">Métricas</div>
+    <div class="tab" data-tab="bargraph">Barras</div>
+    <div class="tab" data-tab="qual">Qualidade</div>
+  </div>
+  <div class="tc active" id="tab-metrics"><div class="mr" id="mrow"></div></div>
+  <div class="tc" id="tab-bargraph">
+    <div style="font-size:9px;font-family:var(--mono);color:var(--text3);margin-bottom:6px;">AMPLITUDE AC Vpk POR DEVICE (mV)</div>
+    <div class="bgw">
+      <div class="bgsc"><span>800</span><span>600</span><span>450</span><span>300</span><span>0</span></div>
+      <div style="flex:1;position:relative;">
+        <div id="bgRef" style="position:absolute;top:0;left:0;right:0;height:120px;pointer-events:none;"></div>
+        <div class="bgd" id="bgDev"></div>
+      </div>
+    </div>
+    <div style="margin-top:6px;font-size:9px;font-family:var(--mono);color:var(--text3);padding:5px 8px;background:var(--bg2);border-radius:5px;border-left:2px solid var(--green3);">
+      Vpk = Imod × Z_seg = 9 mA × 50 Ω = 450 mV nominal
+    </div>
+  </div>
+  <div class="tc" id="tab-qual"><div id="qualBars"></div></div>
+
+</div><!-- left -->
+
+<!-- ════ AI PANEL ════ -->
+<div class="ai-panel">
+  <div class="ai-hdr">
+    <div class="ai-ico">🤖</div>
+    <div><div class="ai-t">Engenheiro de Redes PA</div><div class="ai-s">Especialista PROFIBUS · IEC 61158-2</div></div>
+    <span class="ai-mb">Claude AI</span>
+  </div>
+  <div class="ai-sugg" id="suggWrap">
+    <button class="sbtn" onclick="askS(this)">O que é jitter no PA?</button>
+    <button class="sbtn" onclick="askS(this)">Como diagnosticar EMI?</button>
+    <button class="sbtn" onclick="askS(this)">O que causa reflexão?</button>
+    <button class="sbtn" onclick="askS(this)">Explique idle voltage</button>
+    <button class="sbtn" onclick="askS(this)">O que é noise floor?</button>
+    <button class="sbtn" onclick="askS(this)">Slew rate ideal PA?</button>
+  </div>
+  <div class="ai-msgs" id="aiMsgs">
+    <div class="msg">
+      <div class="mav mav-ai">AI</div>
+      <div>
+        <div class="mb mb-ai">Olá! Sou seu <strong>Engenheiro de Redes PROFIBUS PA</strong>.<br><br>
+        Selecione qualquer falha no osciloscópio — explico em detalhe o fenômeno físico na camada MBP: causas raiz, como aparece na forma de onda, e como corrigir em campo.<br><br>
+        Pode perguntar sobre <span class="tag">jitter</span>, <span class="tag">noise floor</span>, <span class="tag">slew rate</span>, <span class="tag">idle voltage</span>, <span class="tag">reflexão</span> e qualquer parâmetro do sinal PA.</div>
+        <div class="mt">agora</div>
+      </div>
+    </div>
+  </div>
+  <div class="ai-inp">
+    <textarea id="aiIn" placeholder="Pergunte sobre o sinal, a falha, ou qualquer parâmetro..." rows="1"></textarea>
+    <button class="sndbtn" id="sendBtn" onclick="sendMsg()">➤</button>
+  </div>
+</div>
+
+</div><!-- main -->
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+// PROFIBUS PA — FÍSICA REAL IEC 61158-2
+// Função mbp(): onda MBP suavizada com curva-S nos flancos
+// Modela: capacitância do cabo, filtro LC acoplador, slew rate spec
+// ═══════════════════════════════════════════════════════════════════
+
+const BITS = [1,0,1,1,0,1,0,1];
+
+/**
+ * mbp(x, t, opts)
+ * Gera sinal Manchester MBP real com bordas suavizadas
+ * @param {number} x     - posição X (0..512)
+ * @param {number} t     - tempo animação
+ * @param {object} opts  - {amp, k, noise, dcOffset, distFn}
+ *   amp:     amplitude 0..1 (1.0 = ±450 mV nominal)
+ *   k:       slew rate (2=muito suave, 6=típico PA, 14=rígido)
+ *   noise:   amplitude de ruído branco
+ *   distFn:  função de distorção adicional f(x,t,phase) → delta
+ */
+function mbp(x, t, {amp=1, k=6, noise=0, distFn=null}={}) {
+  const T = 64;
+  const nBits = BITS.length;
+  const bitIdx = Math.floor(x / T) % nBits;
+  const ph = (x % T) / T; // 0..1 dentro do bit period
+
+  const prev = BITS[(bitIdx + nBits - 1) % nBits];
+  const cur  = BITS[bitIdx];
+
+  // Estado de repouso: bit anterior define valor inicial
+  // Manchester: bit 1 → transição low→high no meio; bit 0 → high→low
+  const startVal = prev === 1 ? -1 : 1;
+  const endVal   = cur  === 1 ?  1 : -1;
+
+  // Sigmoid suavizada para a transição
+  const sig = (t) => 1 / (1 + Math.exp(-k * (t - 0.5)));
+
+  // Janela de transição: 28%..72% do bit period (44% de largura)
+  // Fora da janela: platô com leve decaimento capacitivo
+  let v;
+  const tw = 0.44; // largura da janela de transição
+  const t0 = 0.5 - tw/2; // início 0.28
+  const t1 = 0.5 + tw/2; // fim   0.72
+
+  if (ph < t0) {
+    // Platô inicial — leve decaimento RC (0.8% de queda)
+    const decay = 1 - 0.008 * (ph / t0);
+    v = startVal * decay;
+  } else if (ph < t1) {
+    // Transição curva-S
+    const tNorm = (ph - t0) / tw;
+    v = startVal + (endVal - startVal) * sig(tNorm);
+  } else {
+    // Platô final — leve assento capacitivo
+    const settle = 1 - 0.006 * ((1 - ph) / (1 - t1));
+    v = endVal * settle;
+  }
+
+  // Arredondamento orgânico nos ombros do platô (indutor do acoplador)
+  const shoulder = 0.016 * Math.sin(ph * Math.PI * 2);
+
+  // Ruído branco
+  const nz = noise * (Math.random() - 0.5);
+
+  // Distorção customizada por tipo de falha
+  const dist = distFn ? distFn(x, t, ph, v) : 0;
+
+  return v * amp * 0.88 + shoulder + nz + dist;
+}
+
+// ── DISTORÇÕES POR FALHA ─────────────────────────────────────────
+
+const DIST = {
+  // Terminação ausente: reflexão defasada + overshoot nas bordas
+  missing_term: (x,t,ph,v) => {
+    const refl = 0.40 * Math.sin(x * 0.30 + t * 0.045) * Math.exp(-(ph < 0.5 ? ph : 1-ph) * 2.8);
+    const over = (ph > 0.26 && ph < 0.34) || (ph > 0.66 && ph < 0.74)
+      ? 0.44 * Math.sin((ph % 0.5 - 0.28) * Math.PI / 0.08) : 0;
+    return refl + over;
+  },
+  // Terminação extra: leve distorção de fase
+  extra_term: (x,t,ph,v) =>
+    0.06 * Math.sin(x * 0.85 + t * 0.025) + 0.03 * Math.cos(ph * Math.PI * 4),
+
+  // Curto A-B: colapso total — só ruído residual
+  short_ab: (x,t,ph,v) => (-v * 0.99) + 0.025 * (Math.random() - 0.5),
+
+  // Curto B-Shield: assimetria + corrente de shield
+  short_shield: (x,t,ph,v) =>
+    0.12 * Math.sin(x * 0.92 + t * 0.03) + 0.06 * Math.cos(ph * Math.PI),
+
+  // EMI 50/60 Hz: senoide periódica de baixa frequência
+  emi_low: (x,t,ph,v) =>
+    0.30 * Math.sin(x * 0.058 + t * 0.036),
+
+  // EMI VFD: multi-harmônica + spikes aleatórios
+  emi_high: (x,t,ph,v) => {
+    const hf = 0.36 * Math.sin(x * 2.7 + t * 0.11) + 0.20 * Math.sin(x * 5.2 + t * 0.23);
+    const spike = Math.random() < 0.035 ? (Math.random() - 0.5) * 0.88 : 0;
+    return hf + spike;
+  },
+
+  // Reflexão: degrau duplo suave nas bordas de transição
+  reflection: (x,t,ph,v) => {
+    const r1 = 0.26 * Math.exp(-Math.pow((ph - 0.34) * 9, 2)) * Math.sign(v || 1);
+    const r2 = 0.17 * Math.exp(-Math.pow((ph - 0.66) * 9, 2)) * (-Math.sign(v || 1));
+    return r1 + r2;
+  },
+
+  // Água/corrosão: ruído randômico + senoide lenta irregular
+  water: (x,t,ph,v) =>
+    0.26 * (Math.random() - 0.5) + 0.12 * Math.sin(x * 1.8 + t * 0.07),
+
+  // Endereço duplicado: segundo sinal defasado sobreposto
+  dup_addr: (x,t,ph,v) => {
+    const T=64, x2=x+0.09*T;
+    const b2=BITS[Math.floor(x2/T)%BITS.length];
+    const ph2=(x2%T)/T;
+    const sv2=b2===1?1:-1;
+    return sv2 * 0.72 * 0.88 * (ph2 < 0.28 ? 1 : ph2 < 0.72 ?
+      (-1 + 2/(1+Math.exp(-6*(ph2-0.5)))) : 1) * 0.45;
+  },
+
+  // Jitter: variação temporal nas bordas (oscilação do zero-crossing)
+  jitter: (x,t,ph,v) => {
+    const jPhase = 0.14 * Math.sin(t * 0.28) * Math.random();
+    return jPhase * Math.cos(ph * Math.PI * 2) + 0.06 * Math.sin(x * 1.3 + t * 0.19);
+  },
+
+  // Noise floor: ruído de fundo multi-frequência persistente
+  noise_floor: (x,t,ph,v) =>
+    0.16 * (Math.random() - 0.5) +
+    0.11 * Math.sin(x * 3.2 + t * 0.26) +
+    0.07 * Math.sin(x * 7.5 + t * 0.43),
+};
+
+// ── FAULT DATABASE ───────────────────────────────────────────────
+const FD = {
+  ideal:{
+    label:"Sinal ideal — ±450 mV",
+    vdc:28.4,vpk:450,vpp:900,idle:1.00,snr:24.1,slope:1.80,jitter:0.8,
+    status:"ok",statusTxt:"REDE OK",
+    bargraph:[450,448,455,442,450],
+    params:{vdc:100,vpk:100,idle:100,snr:100,slope:100,noise:100},
+    wfOpts:{amp:1.00, k:6,   noise:0.012},
+    ai_context:"sinal ideal com todos os parâmetros dentro do nominal"
+  },
+  missing_term:{
+    label:"Terminação ausente — overshoot ±680 mV",
+    vdc:27.8,vpk:680,vpp:1360,idle:0.38,snr:9.2,slope:1.1,jitter:4.2,
+    status:"warn",statusTxt:"ALERTA",
+    bargraph:[290,195,448,165,240],
+    params:{vdc:90,vpk:40,idle:20,snr:38,slope:50,noise:35},
+    wfOpts:{amp:1.00, k:6,   noise:0.018, distFn:DIST.missing_term},
+    ai_context:"terminação ausente causando reflexão com overshoot de 680 mV e idle voltage de 0.38 V"
+  },
+  extra_term:{
+    label:"Terminação extra — atenuado ±190 mV",
+    vdc:26.5,vpk:190,vpp:380,idle:0.62,snr:12.4,slope:0.9,jitter:2.1,
+    status:"warn",statusTxt:"ALERTA",
+    bargraph:[180,165,195,210,175],
+    params:{vdc:82,vpk:30,idle:50,snr:48,slope:40,noise:70},
+    wfOpts:{amp:0.38, k:6,   noise:0.022, distFn:DIST.extra_term},
+    ai_context:"terminação extra (3 terminadores em paralelo) atenuando o sinal para 190 mV"
+  },
+  short_ab:{
+    label:"Curto A-B — sinal ≈ 0",
+    vdc:13.2,vpk:12,vpp:24,idle:0.0,snr:1.1,slope:0.0,jitter:0,
+    status:"err",statusTxt:"FALHA",
+    bargraph:[10,0,15,8,0],
+    params:{vdc:40,vpk:2,idle:0,snr:4,slope:0,noise:0},
+    wfOpts:{amp:0.02, k:6,   noise:0.035, distFn:DIST.short_ab},
+    ai_context:"curto circuito entre as linhas A e B destruindo completamente o sinal"
+  },
+  short_shield:{
+    label:"Curto B-Shield — assimetria",
+    vdc:25.1,vpk:270,vpp:540,idle:0.55,snr:7.8,slope:1.0,jitter:3.5,
+    status:"err",statusTxt:"FALHA",
+    bargraph:[255,105,285,82,185],
+    params:{vdc:78,vpk:40,idle:40,snr:30,slope:45,noise:20},
+    wfOpts:{amp:0.57, k:6,   noise:0.025, distFn:DIST.short_shield},
+    ai_context:"curto entre linha B e shield causando assimetria diferencial"
+  },
+  emi_low:{
+    label:"EMI 50/60 Hz — ruído periódico",
+    vdc:28.0,vpk:455,vpp:910,idle:0.95,snr:11.2,slope:1.6,jitter:3.8,
+    status:"warn",statusTxt:"ALERTA",
+    bargraph:[380,355,375,325,392],
+    params:{vdc:88,vpk:90,idle:85,snr:43,slope:82,noise:15},
+    wfOpts:{amp:1.00, k:6,   noise:0.016, distFn:DIST.emi_low},
+    ai_context:"interferência eletromagnética de 50/60 Hz com ruído periódico sobreposto ao sinal"
+  },
+  emi_high:{
+    label:"EMI VFD — picos erráticos",
+    vdc:27.5,vpk:450,vpp:900,idle:0.92,snr:6.3,slope:1.5,jitter:8.2,
+    status:"err",statusTxt:"FALHA",
+    bargraph:[320,185,355,140,260],
+    params:{vdc:86,vpk:88,idle:80,snr:24,slope:78,noise:5},
+    wfOpts:{amp:1.00, k:6,   noise:0.018, distFn:DIST.emi_high},
+    ai_context:"EMI de alta frequência de inversor VFD causando picos erráticos e jitter severo de 8.2 µs"
+  },
+  reflection:{
+    label:"Reflexão — overshoot ±520 mV",
+    vdc:28.1,vpk:520,vpp:1040,idle:0.98,snr:13.5,slope:1.4,jitter:2.8,
+    status:"warn",statusTxt:"ALERTA",
+    bargraph:[430,285,415,260,375],
+    params:{vdc:88,vpk:55,idle:90,snr:52,slope:60,noise:45},
+    wfOpts:{amp:0.90, k:6,   noise:0.016, distFn:DIST.reflection},
+    ai_context:"reflexão de sinal por stub longo ou impedância descasada, gerando overshoot de 520 mV"
+  },
+  low_voltage:{
+    label:"Tensão baixa — ±155 mV",
+    vdc:10.8,vpk:155,vpp:310,idle:0.28,snr:8.1,slope:0.5,jitter:1.5,
+    status:"err",statusTxt:"FALHA",
+    bargraph:[140,82,165,62,110],
+    params:{vdc:20,vpk:20,idle:18,snr:31,slope:22,noise:62},
+    wfOpts:{amp:0.28, k:5,   noise:0.030},
+    ai_context:"tensão DC de 10.8 V abaixo do mínimo, com sinal de modulação fraco de apenas 155 mV"
+  },
+  water:{
+    label:"Água / corrosão — ±315 mV",
+    vdc:26.9,vpk:315,vpp:630,idle:0.80,snr:7.2,slope:1.3,jitter:5.1,
+    status:"err",statusTxt:"FALHA",
+    bargraph:[290,125,320,100,240],
+    params:{vdc:84,vpk:72,idle:72,snr:27,slope:68,noise:8},
+    wfOpts:{amp:0.72, k:5.5, noise:0.045, distFn:DIST.water},
+    ai_context:"presença de umidade ou corrosão em conector causando ruído randômico e atenuação"
+  },
+  dup_addr:{
+    label:"Endereço duplicado — colisão",
+    vdc:27.9,vpk:450,vpp:900,idle:0.90,snr:8.8,slope:1.2,jitter:12.0,
+    status:"err",statusTxt:"FALHA",
+    bargraph:[448,760,445,452,446],
+    params:{vdc:87,vpk:88,idle:82,snr:34,slope:55,noise:25},
+    wfOpts:{amp:0.55, k:6,   noise:0.020, distFn:DIST.dup_addr},
+    ai_context:"endereço duplicado causando colisão entre dois transmissores com jitter de 12 µs"
+  },
+  cable_long:{
+    label:"Cabo longo — ±188 mV, bordas suaves",
+    vdc:27.2,vpk:188,vpp:376,idle:0.85,snr:11.0,slope:0.6,jitter:1.8,
+    status:"warn",statusTxt:"ALERTA",
+    bargraph:[175,155,202,142,168],
+    params:{vdc:85,vpk:28,idle:78,snr:42,slope:28,noise:68},
+    // k=2.8: muito suave — 1900m de cabo filtra muito as bordas
+    wfOpts:{amp:0.40, k:2.8, noise:0.022},
+    ai_context:"cabo longo atenuando o sinal para 188 mV com bordas muito arredondadas pelo filtro RC do cabo"
+  },
+  jitter:{
+    label:"Jitter excessivo — instabilidade temporal",
+    vdc:28.2,vpk:440,vpp:880,idle:0.96,snr:10.5,slope:1.5,jitter:15.0,
+    status:"err",statusTxt:"FALHA",
+    bargraph:[410,395,420,380,405],
+    params:{vdc:92,vpk:95,idle:90,snr:40,slope:75,noise:30},
+    wfOpts:{amp:0.96, k:6,   noise:0.020, distFn:DIST.jitter},
+    ai_context:"jitter excessivo de 15 µs causando variação temporal das bordas — problema sério de sincronismo"
+  },
+  noise_floor:{
+    label:"Ruído de fundo — SNR 8 dB",
+    vdc:28.0,vpk:445,vpp:890,idle:0.94,snr:8.0,slope:1.7,jitter:2.2,
+    status:"warn",statusTxt:"ALERTA",
+    bargraph:[415,400,430,395,420],
+    params:{vdc:90,vpk:96,idle:88,snr:30,slope:85,noise:12},
+    wfOpts:{amp:0.92, k:6,   noise:0.025, distFn:DIST.noise_floor},
+    ai_context:"noise floor elevado com SNR de 8 dB — ruído de fundo persistente em múltiplas frequências"
+  },
+};
+
+// ── ESTADO ────────────────────────────────────────────────────────
+let cf='ideal', mode='diff', scaleMaxMV=500, zoom=1, noiseLevel=15, frozen=false, af=0;
+const DPR=window.devicePixelRatio||1, NDIVS=10;
+const scopeEl=document.getElementById('mainScope');
+const sCtx=scopeEl.getContext('2d');
+const rulerEl=document.getElementById('yRuler');
+const rCtx=rulerEl.getContext('2d');
+
+// ── CANVAS SIZE ───────────────────────────────────────────────────
+function setSize(){
+  const inner=document.querySelector('.scope-inner');
+  const outer=document.querySelector('.scope-wrap');
+  const H=outer.clientHeight, W=inner.clientWidth;
+  scopeEl.width=W*DPR; scopeEl.height=H*DPR;
+  scopeEl.style.width=W+'px'; scopeEl.style.height=H+'px';
+  sCtx.setTransform(1,0,0,1,0,0); sCtx.scale(DPR,DPR);
+  rulerEl.width=54*DPR; rulerEl.height=H*DPR;
+  rulerEl.style.width='54px'; rulerEl.style.height=H+'px';
+  rCtx.setTransform(1,0,0,1,0,0); rCtx.scale(DPR,DPR);
+  drawRuler(H);
+}
+
+// ── RÉGUA VERTICAL ────────────────────────────────────────────────
+function drawRuler(H){
+  rCtx.clearRect(0,0,54,H);
+  const mVpD=(scaleMaxMV*2)/NDIVS;
+  rCtx.font='9px JetBrains Mono,monospace';
+  for(let i=0;i<=NDIVS;i++){
+    const py=i*(H/NDIVS), mV=scaleMaxMV-i*mVpD;
+    const isZ=Math.abs(mV)<.01, isM=(i%2===0);
+    rCtx.strokeStyle=isZ?'rgba(0,232,122,1)':isM?'rgba(0,232,122,.55)':'rgba(0,232,122,.18)';
+    rCtx.lineWidth=isZ?1.8:isM?.9:.5;
+    const tw=isZ?52:isM?34:18;
+    rCtx.beginPath();rCtx.moveTo(54-tw,py);rCtx.lineTo(54,py);rCtx.stroke();
+    if(isM||isZ){
+      const lbl=isZ?'0':(Math.abs(mV)>=1000?(mV>0?'+':'')+(mV/1000).toFixed(1)+'V':(mV>0?'+':'')+Math.round(mV)+'mV');
+      rCtx.fillStyle=isZ?'#00e87a':mV>0?'rgba(0,232,122,.75)':'rgba(255,100,100,.75)';
+      rCtx.textAlign='right';
+      rCtx.fillText(lbl,52,py+(i===0?9:i===NDIVS?-2:3.5));
+    }
+  }
+  const n450=H/2-(450/scaleMaxMV)*(H/2), nN=H/2+(450/scaleMaxMV)*(H/2);
+  if(n450>=0&&n450<=H){
+    rCtx.strokeStyle='rgba(245,166,35,.45)';rCtx.setLineDash([2,3]);rCtx.lineWidth=.8;
+    rCtx.beginPath();rCtx.moveTo(0,n450);rCtx.lineTo(54,n450);rCtx.stroke();
+    rCtx.beginPath();rCtx.moveTo(0,nN);rCtx.lineTo(54,nN);rCtx.stroke();
+    rCtx.setLineDash([]);
+    rCtx.fillStyle='rgba(245,166,35,.6)';rCtx.textAlign='right';rCtx.font='8px JetBrains Mono,monospace';
+    rCtx.fillText('+450',52,n450-1);rCtx.fillText('-450',52,nN+8);
+  }
+  rCtx.save();rCtx.translate(8,H/2);rCtx.rotate(-Math.PI/2);
+  rCtx.font='9px JetBrains Mono,monospace';rCtx.fillStyle='rgba(0,232,122,.3)';rCtx.textAlign='center';
+  rCtx.fillText('mV/div',0,0);rCtx.restore();
+  rCtx.font='9px JetBrains Mono,monospace';rCtx.textAlign='center';
+  rCtx.fillStyle='rgba(0,232,122,.5)';
+  rCtx.fillText(Math.round(mVpD)+'mV',27,H-4);
+}
+
+// ── GRID ──────────────────────────────────────────────────────────
+function drawGrid(W,H){
+  sCtx.strokeStyle='rgba(0,180,100,.06)';sCtx.lineWidth=.5;
+  for(let i=0;i<=10;i++){sCtx.beginPath();sCtx.moveTo(i*W/10,0);sCtx.lineTo(i*W/10,H);sCtx.stroke();}
+  for(let i=0;i<=NDIVS;i++){sCtx.beginPath();sCtx.moveTo(0,i*H/NDIVS);sCtx.lineTo(W,i*H/NDIVS);sCtx.stroke();}
+  sCtx.strokeStyle='rgba(0,232,122,.28)';sCtx.lineWidth=.9;
+  sCtx.beginPath();sCtx.moveTo(0,H/2);sCtx.lineTo(W,H/2);sCtx.stroke();
+  const n450=H/2-(450/scaleMaxMV)*(H/2), nN=H/2+(450/scaleMaxMV)*(H/2);
+  sCtx.strokeStyle='rgba(245,166,35,.12)';sCtx.setLineDash([4,4]);sCtx.lineWidth=.8;
+  sCtx.beginPath();sCtx.moveTo(0,n450);sCtx.lineTo(W,n450);sCtx.stroke();
+  sCtx.beginPath();sCtx.moveTo(0,nN);sCtx.lineTo(W,nN);sCtx.stroke();
+  sCtx.setLineDash([]);
+  sCtx.font='9px JetBrains Mono,monospace';sCtx.fillStyle='rgba(245,166,35,.32)';sCtx.textAlign='left';
+  sCtx.fillText('+450mV nominal',4,n450-3);
+  sCtx.fillText('-450mV nominal',4,nN+11);
+}
+
+// ── WAVEFORM ──────────────────────────────────────────────────────
+function drawWave(W,H,t){
+  const fd=FD[cf];
+  const opts={...fd.wfOpts, noise:(fd.wfOpts.noise||0)+(noiseLevel/3000)};
+  const pxPerMV=(H/2)/scaleMaxMV;
+  const yC=H/2;
+  const xScale=512/(W*zoom);
+
+  const drawL=(wfOpts,col,alpha,ampMod=1)=>{
+    sCtx.beginPath();sCtx.strokeStyle=col;sCtx.globalAlpha=alpha;sCtx.lineWidth=1.6;
+    let first=true;
+    for(let px=0;px<W;px++){
+      const xv=px*xScale;
+      const v=mbp(xv,t,{...wfOpts,amp:(wfOpts.amp||1)*ampMod});
+      const py=yC-v*450*pxPerMV;
+      first?(sCtx.moveTo(px,py),first=false):sCtx.lineTo(px,py);
+    }
+    sCtx.stroke();sCtx.globalAlpha=1;
+  };
+
+  if(mode==='ab'){
+    drawL(opts,'#00e87a',0.88,0.94);
+    drawL({...opts,distFn:null},'#f5a623',0.75,-0.90);
+    sCtx.font='10px JetBrains Mono,monospace';
+    sCtx.fillStyle='#00e87a';sCtx.textAlign='left';sCtx.fillText('A',8,H-18);
+    sCtx.fillStyle='#f5a623';sCtx.fillText('B',8,H-6);
+  } else if(mode==='a'){
+    drawL(opts,'#00e87a',1,0.94);
+  } else if(mode==='b'){
+    drawL(opts,'#f5a623',1,-0.90);
+  } else {
+    drawL(opts,'#00e87a',1);
+  }
+
+  // linha de trigger
+  sCtx.strokeStyle='rgba(245,166,35,.18)';sCtx.setLineDash([3,3]);sCtx.lineWidth=.7;
+  sCtx.beginPath();sCtx.moveTo(0,yC-18*pxPerMV);sCtx.lineTo(W,yC-18*pxPerMV);sCtx.stroke();
+  sCtx.setLineDash([]);
+}
+
+function render(){
+  if(frozen)return;
+  const W=scopeEl.width/DPR, H=scopeEl.height/DPR;
+  sCtx.clearRect(0,0,W,H);
+  drawGrid(W,H); drawWave(W,H,af);
+  af+=0.5; requestAnimationFrame(render);
+}
+
+// ── MÉTRICAS UI ───────────────────────────────────────────────────
+function cls(v,ok,w){return v>=ok?'ok':v>=w?'wrn':'err';}
+
+function updateMetrics(){
+  const fd=FD[cf];
+  document.getElementById('lblVpk').textContent='Vpk: ±'+fd.vpk+' mV';
+  document.getElementById('lblVpk').className='sc'+(fd.vpk>650||fd.vpk<50?' e':fd.vpk>520||fd.vpk<200?' w':'');
+  document.getElementById('lblVpp').textContent='Vpp: '+fd.vpp+' mV';
+  document.getElementById('lblIdle').textContent='Idle: '+fd.idle.toFixed(2)+' V';
+  document.getElementById('lblIdle').className='sc'+(fd.idle<0.6?' e':fd.idle<0.85?' w':'');
+  document.getElementById('lblVdc2').textContent='Vdc: '+fd.vdc.toFixed(1)+' V';
+  const vPct=Math.min(100,fd.vdc/32*100);
+  const vCol=fd.vdc<12?'#ff4444':fd.vdc<18?'#f5a623':'#00b85f';
+  document.getElementById('vdcFill').style.cssText='width:'+vPct+'%;background:'+vCol+';';
+  document.getElementById('vdcNeedle').style.left=vPct+'%';
+  document.getElementById('vdcVal').textContent=fd.vdc.toFixed(1)+' V';
+  document.getElementById('vdcVal').className=cls(fd.vdc,18,12);
+  document.getElementById('vdcChip').textContent='Vdc: '+fd.vdc.toFixed(1)+' V';
+  document.getElementById('vdcChip').className='chip '+(fd.vdc<12?'chip-r':fd.vdc<18?'chip-y':'chip-g');
+  const snrP=Math.min(100,(fd.snr/30)*100);
+  document.getElementById('snrN').style.left=snrP+'%';
+  document.getElementById('snrVal').textContent=fd.snr.toFixed(1)+' dB';
+  document.getElementById('snrVal').className='bv '+cls(fd.snr,15,10);
+  const sP=Math.min(100,(fd.slope/2.5)*100);
+  document.getElementById('slopeN').style.left=sP+'%';
+  document.getElementById('slopeVal').textContent=fd.slope.toFixed(1)+' V/µs';
+  document.getElementById('slopeVal').className='bv '+cls(fd.slope,1.2,0.8);
+  const jP=Math.max(2,100-(fd.jitter/20*100));
+  document.getElementById('jitterN').style.left=jP+'%';
+  document.getElementById('jitterVal').textContent=fd.jitter.toFixed(1)+' µs';
+  document.getElementById('jitterVal').className='bv '+(fd.jitter>10?'err':fd.jitter>5?'wrn':'ok');
+  const sc={ok:'chip-g',warn:'chip-y',err:'chip-r'};
+  const dc={ok:'cdot-g',warn:'cdot-y',err:'cdot-r'};
+  document.getElementById('tlChip').className='chip '+sc[fd.status];
+  document.getElementById('tlDot').className='cdot '+dc[fd.status];
+  document.getElementById('tlTxt').textContent=fd.statusTxt;
+  buildMetrics(); buildBargraph(); buildQual();
+  const H2=rulerEl.height/DPR; rCtx.clearRect(0,0,54,H2); drawRuler(H2);
+}
+
+function buildMetrics(){
+  const fd=FD[cf];
+  const items=[
+    {l:'Vdc',     v:fd.vdc.toFixed(1)+' V',    c:cls(fd.vdc,18,12)},
+    {l:'Vpk AC',  v:'±'+fd.vpk+' mV',           c:fd.vpk<100||fd.vpk>650?'err':fd.vpk<200?'wrn':'ok'},
+    {l:'Vpp',     v:fd.vpp+' mV',                c:fd.vpp<200?'err':fd.vpp<400?'wrn':'ok'},
+    {l:'Idle V.', v:fd.idle.toFixed(2)+' V',     c:cls(fd.idle,0.85,0.6)},
+    {l:'SNR',     v:fd.snr.toFixed(1)+' dB',     c:cls(fd.snr,15,10)},
+    {l:'Slope',   v:fd.slope.toFixed(1)+' V/µs', c:cls(fd.slope,1.2,0.8)},
+  ];
+  document.getElementById('mrow').innerHTML=items.map(m=>
+    `<div class="mc2"><div class="ml">${m.l}</div><div class="mv ${m.c}">${m.v}</div></div>`
+  ).join('');
+}
+
+function buildBargraph(){
+  const fd=FD[cf];
+  document.getElementById('bgDev').innerHTML='';
+  ['PA.01','PA.02','PA.03','PA.04','PA.05'].forEach((a,i)=>{
+    const v=fd.bargraph[i],pct=Math.min(100,v/800*100);
+    const col=v<150?'#ff4444':v<350?'#f5a623':'#00b85f';
+    const c2=v<150?'#ff6666':v<350?'#f5a623':'#00e87a';
+    document.getElementById('bgDev').innerHTML+=`<div class="bgcol">
+      <div class="bgbw"><div class="bgb" style="height:${pct}%;background:${col};"></div></div>
+      <div class="bgv" style="color:${c2}">${v}mV</div><div class="bga">${a}</div></div>`;
+  });
+  document.getElementById('bgRef').innerHTML=`
+    <div style="position:absolute;top:${100-450/800*100}%;left:0;right:0;border-top:1px solid rgba(245,166,35,.45);font-size:9px;color:rgba(245,166,35,.7);padding-left:4px;font-family:monospace;">450mV</div>
+    <div style="position:absolute;top:${100-350/800*100}%;left:0;right:0;border-top:1px dashed rgba(0,184,95,.35);"></div>
+    <div style="position:absolute;top:${100-150/800*100}%;left:0;right:0;border-top:1px dashed rgba(255,68,68,.35);"></div>`;
+}
+
+function buildQual(){
+  const fd=FD[cf];
+  const params=[
+    {l:'Tensão DC',p:fd.params.vdc},{l:'Vpk AC',p:fd.params.vpk},
+    {l:'Idle voltage',p:fd.params.idle},{l:'SNR',p:fd.params.snr},
+    {l:'Slope',p:fd.params.slope},{l:'Ausência ruído',p:fd.params.noise}
+  ];
+  document.getElementById('qualBars').innerHTML=params.map(p=>{
+    const col=p.p<30?'#ff4444':p.p<55?'#f5a623':'#00b85f';
+    return`<div class="qi">
+      <div class="qh"><span>${p.l}</span><span style="color:${col};font-weight:600">${p.p}%</span></div>
+      <div class="qtr"><div class="qf" style="width:${p.p}%;background:${col};"></div></div>
+    </div>`;
+  }).join('');
+}
+
+// ── EVENTOS ───────────────────────────────────────────────────────
+document.querySelectorAll('.fbtn').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('.fbtn').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active'); cf=b.dataset.fault;
+    updateMetrics(); autoExplain(cf);
+  });
+});
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.tc').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('tab-'+t.dataset.tab).classList.add('active');
+  });
+});
+document.getElementById('modeSelect').addEventListener('change',e=>{
+  mode=e.target.value;
+  const m={diff:'B−A Diferencial',a:'Linha A',b:'Linha B',ab:'A+B sobrepostos'};
+  document.getElementById('lblMode').textContent=m[mode];
+});
+document.getElementById('scaleSelect').addEventListener('change',e=>{
+  scaleMaxMV=parseFloat(e.target.value);
+  document.getElementById('lblScale').textContent='±'+scaleMaxMV+' mV';
+  const H=rulerEl.height/DPR; rCtx.clearRect(0,0,54,H); drawRuler(H);
+});
+document.getElementById('zoomSlider').addEventListener('input',e=>{
+  zoom=parseFloat(e.target.value);
+  document.getElementById('zoomVal').textContent=zoom.toFixed(1)+'×';
+});
+document.getElementById('noiseSlider').addEventListener('input',e=>noiseLevel=parseInt(e.target.value));
+document.getElementById('freezeBtn').addEventListener('click',()=>{
+  frozen=!frozen;
+  const b=document.getElementById('freezeBtn');
+  b.textContent=frozen?'▶ RUN':'❚❚ FREEZE';
+  b.classList.toggle('frozen',frozen);
+  document.getElementById('lblTrig').textContent=frozen?'TRIG HOLD':'TRIG AUTO';
+  if(!frozen)render();
+});
+document.getElementById('aiIn').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg();}
+});
+document.getElementById('aiIn').addEventListener('input',function(){
+  this.style.height='auto';
+  this.style.height=Math.min(this.scrollHeight,100)+'px';
+});
+window.addEventListener('resize',()=>setSize());
+
+// ═══════════════════════════════════════════════════════════════════
+// MOTOR IA — CLAUDE API
+// ═══════════════════════════════════════════════════════════════════
+const SYS=`Você é um Engenheiro Sênior de Redes PROFIBUS PA com mais de 30 anos de experiência em campo, certificado pela PROFIBUS International (PI).
+
+ESPECIALIDADES:
+- Camada física MBP (Manchester Bus Powered) IEC 61158-2
+- Osciloscopia e diagnóstico de sinal: jitter, noise floor, slew rate, idle voltage, overshoot, reflexão
+- Ferramentas: ProfiTrace (Procentec), ADM Pepperl+Fuchs FieldConnex, FDH-1, PACTware, DTM/FDI
+- Topologia de segmento PA, balanço de potência, posicionamento de terminadores
+- Comissionamento e troubleshooting em plantas de processo (petroquímica, oil & gas, química fina)
+- FDT/DTM, PACTware, FDI, OPC-UA para integração de devices
+
+PARÂMETROS FÍSICOS REAIS (use sempre):
+- Corrente de modulação: ±9 mA
+- Impedância AC segmento (2 term. paralelo): ~50 Ω
+- Vpk nominal: ±450 mV (= 9 mA × 50 Ω)
+- Tensão DC segmento: 9–32 V (típico 24–28 V)
+- Idle voltage com 2 terminações: ~1 V diferencial
+- Jitter máximo aceitável: < 3 µs
+- SNR mínimo: > 20 dB
+- Slew rate (slope): > 1.5 V/µs
+- Terminador PA: 100 Ω + 1 µF em série
+- Tronco PA máx: 1900 m | Stub máx: 120 m
+
+FORMATO DE RESPOSTA:
+- Direto, técnico, como engenheiro experiente em campo
+- Para cada falha: (1) o que é fisicamente (2) como aparece no osciloscópio (3) causa raiz (4) como corrigir
+- Máximo 5 parágrafos curtos
+- Use termos técnicos corretos em português
+- Quando relevante mencione ferramentas específicas`;
+
+let convHistory=[], isTyping=false;
+
+function addMsg(role,content,isHTML=false){
+  const msgs=document.getElementById('aiMsgs');
+  const isU=role==='user';
+  const time=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  const d=document.createElement('div');
+  d.className='msg'+(isU?' msg-u':'');
+  d.innerHTML=`<div class="mav mav-${isU?'u':'ai'}">${isU?'EU':'AI'}</div>
+    <div><div class="mb mb-${isU?'u':'ai'}">${isHTML?content:esc(content)}</div>
+    <div class="mt">${time}</div></div>`;
+  msgs.appendChild(d);
+  msgs.scrollTop=msgs.scrollHeight;
+}
+
+function esc(t){
+  return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+}
+
+function fmt(text){
+  text=text.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>');
+  text=text.replace(/`([^`]+)`/g,'<span class="tag">$1</span>');
+  text=text.replace(/\n/g,'<br>');
+  return text;
+}
+
+function showTyping(){
+  const msgs=document.getElementById('aiMsgs');
+  const d=document.createElement('div');
+  d.className='msg';d.id='typingInd';
+  d.innerHTML=`<div class="mav mav-ai">AI</div>
+    <div class="typing"><div class="tdot"></div><div class="tdot"></div><div class="tdot"></div></div>`;
+  msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;
+}
+function rmTyping(){const e=document.getElementById('typingInd');if(e)e.remove();}
+
+async function callClaude(msg){
+  convHistory.push({role:'user',content:msg});
+  const r=await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{
+      'Content-Type':'application/json',
+      'x-api-key':'COLE_SUA_CHAVE_AQUI',
+      'anthropic-version':'2023-06-01',
+      'anthropic-dangerous-direct-browser-access':'true'
+    },
+    body:JSON.stringify({
+      model:'claude-sonnet-4-20250514',
+      max_tokens:1000,
+      system:SYS,
+      messages:convHistory
+    })
+  });
+  if(!r.ok)throw new Error('API '+r.status);
+  const data=await r.json();
+  const reply=data.content.map(c=>c.type==='text'?c.text:'').join('');
+  convHistory.push({role:'assistant',content:reply});
+  return reply;
+}
+
+async function sendMsg(){
+  const inp=document.getElementById('aiIn');
+  const txt=inp.value.trim();
+  if(!txt||isTyping)return;
+  inp.value='';inp.style.height='auto';
+  document.getElementById('sendBtn').disabled=true;
+  isTyping=true;
+  addMsg('user',txt);showTyping();
+  try{
+    const r=await callClaude(txt);
+    rmTyping();addMsg('assistant',fmt(r),true);
+  }catch(e){
+    rmTyping();
+    addMsg('assistant','<span class="wtag">⚠ Erro na API</span> Adicione sua chave Anthropic no código (x-api-key). Consulte docs.anthropic.com.',true);
+    console.error(e);
+  }
+  isTyping=false;
+  document.getElementById('sendBtn').disabled=false;
+}
+
+function askS(btn){
+  document.getElementById('aiIn').value=btn.textContent;
+  sendMsg();
+}
+
+async function autoExplain(fault){
+  if(isTyping||fault==='ideal')return;
+  const fd=FD[fault];
+  const prompt=`Estou vendo no osciloscópio PROFIBUS PA: ${fd.ai_context}. Explique o fenômeno físico na camada MBP, como isso aparece na forma de onda, a causa raiz e como corrigir em campo.`;
+  document.getElementById('sendBtn').disabled=true;
+  isTyping=true;
+  addMsg('user','[Falha selecionada] '+fd.label);
+  showTyping();
+  try{
+    const r=await callClaude(prompt);
+    rmTyping();addMsg('assistant',fmt(r),true);
+  }catch(e){
+    rmTyping();
+    addMsg('assistant',`<strong>${fd.label}</strong><br><br>Configure a chave da API Anthropic para receber análise técnica automática desta falha.`,true);
+  }
+  isTyping=false;
+  document.getElementById('sendBtn').disabled=false;
+}
+
+// ── INIT ─────────────────────────────────────────────────────────
+setSize(); updateMetrics(); render();
+</script>
+</body>
+</html>
