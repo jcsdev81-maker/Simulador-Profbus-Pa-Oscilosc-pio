@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>PROFIBUS PA — Analisador de Sinal</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+:root {
+  --bg0:#07100d; --bg1:#0d1a15; --bg2:#122018; --bg3:#1a2e22;
+  --green:#00e87a; --green2:#00b85f; --green3:#007a3f;
+  --green-dim:rgba(0,232,122,0.12); --green-dim2:rgba(0,232,122,0.06);
+  --amber:#f5a623; --amber-dim:rgba(245,166,35,0.15);
+  --red:#ff4444;   --red-dim:rgba(255,68,68,0.15);
+  --blue:#4da6ff;  --blue-dim:rgba(77,166,255,0.12);
+  --text:#d4f0e0; --text2:#7aaa8f; --text3:#3d6650;
+  --border:rgba(0,232,122,0.12); --border2:rgba(0,232,122,0.22);
+  --scope-bg:#040b07;
+  --mono:'JetBrains Mono',monospace; --sans:'DM Sans',sans-serif;
+  --r:8px; --rl:14px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{font-family:var(--sans);background:var(--bg0);color:var(--text);min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.025) 2px,rgba(0,0,0,0.025) 4px);}
+
+/* HEADER */
+.header{display:flex;align-items:center;justify-content:space-between;
+  padding:12px 20px;border-bottom:1px solid var(--border);
+  background:var(--bg1);gap:12px;flex-wrap:wrap;}
+.logo{display:flex;align-items:center;gap:10px;}
+.logo-badge{width:34px;height:34px;border-radius:8px;
+  background:linear-gradient(135deg,var(--green3),var(--green2));
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-size:11px;font-weight:700;color:#000;letter-spacing:-1px;}
+.logo-text{font-size:14px;font-weight:600;color:var(--text);}
+.logo-sub{font-size:10px;color:var(--text2);font-family:var(--mono);margin-top:1px;}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+.chip{font-size:10px;padding:3px 9px;border-radius:20px;font-family:var(--mono);font-weight:500;
+  display:inline-flex;align-items:center;gap:5px;border:1px solid;}
+.chip-g{background:rgba(0,184,95,0.12);color:var(--green);border-color:rgba(0,184,95,0.3);}
+.chip-y{background:var(--amber-dim);color:var(--amber);border-color:rgba(245,166,35,0.3);}
+.chip-r{background:var(--red-dim);color:var(--red);border-color:rgba(255,68,68,0.3);}
+.cdot{width:6px;height:6px;border-radius:50%;}
+.cdot-g{background:var(--green);box-shadow:0 0 6px var(--green);animation:pulse 2s infinite;}
+.cdot-y{background:var(--amber);}
+.cdot-r{background:var(--red);animation:blink 1s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+/* LAYOUT */
+.main{display:grid;grid-template-columns:1fr 340px;height:calc(100vh - 63px);}
+@media(max-width:900px){.main{grid-template-columns:1fr;height:auto;}}
+
+/* LEFT */
+.left{padding:12px 16px;overflow-y:auto;border-right:1px solid var(--border);}
+.left::-webkit-scrollbar{width:3px;}
+.left::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+.sec{font-size:9px;font-family:var(--mono);font-weight:500;color:var(--text3);
+  letter-spacing:.1em;text-transform:uppercase;margin-bottom:7px;padding-left:2px;}
+
+/* FAULT GRID */
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:5px;margin-bottom:12px;}
+.fbtn{font-size:11px;padding:6px 8px;border-radius:6px;border:1px solid var(--border);
+  background:var(--bg2);color:var(--text2);cursor:pointer;text-align:center;
+  font-family:var(--sans);line-height:1.3;transition:all .15s;}
+.fbtn:hover{border-color:var(--green2);color:var(--text);background:var(--bg3);}
+.fbtn.active{background:var(--green-dim);border-color:var(--green);color:var(--green);font-weight:500;}
+
+/* CONTROLS */
+.ctrl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;
+  padding:8px 10px;background:var(--bg1);border-radius:var(--r);border:1px solid var(--border);}
+.cg{display:flex;align-items:center;gap:5px;}
+.cl{font-size:10px;color:var(--text2);font-family:var(--mono);white-space:nowrap;}
+select{font-size:11px;padding:4px 7px;border-radius:5px;border:1px solid var(--border2);
+  background:var(--bg2);color:var(--text);font-family:var(--mono);cursor:pointer;outline:none;}
+select:focus{border-color:var(--green);}
+input[type=range]{width:68px;height:4px;cursor:pointer;accent-color:var(--green);}
+.fbz{margin-left:auto;font-size:10px;padding:5px 12px;border:1px solid var(--border2);
+  color:var(--text2);background:transparent;border-radius:5px;cursor:pointer;
+  font-family:var(--mono);transition:all .15s;}
+.fbz:hover{border-color:var(--green);color:var(--green);}
+.fbz.frozen{border-color:var(--amber);color:var(--amber);}
+
+/* SCOPE */
+.scope-wrap{display:flex;border:1px solid var(--border2);border-radius:var(--rl);
+  overflow:hidden;margin-bottom:12px;background:var(--scope-bg);}
+.yruler{width:54px;flex-shrink:0;background:#030806;border-right:1px solid rgba(0,232,122,0.18);}
+canvas#yRuler{display:block;}
+.scope-inner{flex:1;position:relative;min-width:0;}
+canvas#mainScope{display:block;width:100%;height:100%;}
+.sol{position:absolute;top:8px;left:8px;pointer-events:none;}
+.sor{position:absolute;top:8px;right:8px;pointer-events:none;text-align:right;}
+.sc{font-size:10px;color:var(--green);font-family:var(--mono);line-height:1.8;}
+.sc.w{color:var(--amber);} .sc.e{color:var(--red);}
+.sh{height:280px;}
+@media(max-width:600px){.sh{height:210px;}}
+
+/* METERS */
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+@media(max-width:500px){.mgrid{grid-template-columns:1fr;}}
+.mcard{background:var(--bg1);border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;}
+.mc-t{font-size:9px;font-family:var(--mono);color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px;}
+.vt{height:11px;border-radius:6px;background:var(--bg3);border:1px solid var(--border);position:relative;overflow:hidden;margin-bottom:4px;}
+.vf{height:100%;border-radius:6px;transition:width .4s,background .4s;}
+.vn{position:absolute;top:-3px;width:2px;height:17px;background:var(--amber);border-radius:1px;transition:left .4s;}
+.vtk{display:flex;justify-content:space-between;font-size:9px;color:var(--text3);font-family:var(--mono);}
+.bm{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+.bm:last-child{margin-bottom:0;}
+.bl{font-size:10px;color:var(--text2);font-family:var(--mono);width:58px;flex-shrink:0;}
+.bt{flex:1;height:8px;border-radius:4px;position:relative;
+  background:linear-gradient(to right,#3d0000 0%,#7a3500 35%,#003d1a 65%,#007a3f 100%);
+  border:1px solid var(--border);}
+.bn{position:absolute;top:-4px;width:3px;height:16px;background:#fff;border:1px solid #555;
+  border-radius:2px;transform:translateX(-50%);transition:left .4s;}
+.bv{font-size:11px;font-weight:500;font-family:var(--mono);width:72px;text-align:right;}
+
+/* METRIC CARDS */
+.mr{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:10px;}
+@media(max-width:700px){.mr{grid-template-columns:repeat(3,1fr);}}
+@media(max-width:380px){.mr{grid-template-columns:repeat(2,1fr);}}
+.mc2{background:var(--bg1);border:1px solid var(--border);border-radius:var(--r);padding:8px 9px;}
+.ml{font-size:9px;color:var(--text3);font-family:var(--mono);}
+.mv{font-size:13px;font-weight:600;font-family:var(--mono);margin-top:3px;}
+.ok{color:var(--green);} .wrn{color:var(--amber);} .err{color:var(--red);}
+
+/* BARGRAPH */
+.bgw{display:flex;gap:0;align-items:stretch;}
+.bgsc{display:flex;flex-direction:column;justify-content:space-between;
+  padding:0 8px 0 0;font-size:9px;color:var(--text3);font-family:var(--mono);text-align:right;flex-shrink:0;}
+.bgd{display:flex;gap:8px;align-items:flex-end;height:120px;flex:1;padding:0 4px;
+  border-bottom:1px solid var(--border);position:relative;}
+.bgcol{display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;min-width:0;}
+.bgbw{flex:1;display:flex;align-items:flex-end;width:100%;}
+.bgb{width:100%;border-radius:3px 3px 0 0;min-height:3px;transition:height .3s,background .3s;}
+.bga{font-size:9px;color:var(--text3);font-family:var(--mono);margin-top:3px;}
+.bgv{font-size:10px;font-weight:600;font-family:var(--mono);}
+
+/* TABS */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:10px;}
+.tab{font-size:11px;padding:7px 14px;cursor:pointer;color:var(--text2);
+  border-bottom:2px solid transparent;font-family:var(--mono);transition:all .15s;}
+.tab:hover{color:var(--text);}
+.tab.active{color:var(--green);border-bottom-color:var(--green);}
+.tc{display:none;} .tc.active{display:block;}
+
+/* QUAL */
+.qi{margin-bottom:8px;}
+.qh{display:flex;justify-content:space-between;font-size:10px;font-family:var(--mono);color:var(--text2);margin-bottom:3px;}
+.qtr{height:6px;border-radius:3px;background:var(--bg3);overflow:hidden;}
+.qf{height:100%;border-radius:3px;transition:width .5s;}
+
+/* AI PANEL */
+.ai-panel{display:flex;flex-direction:column;background:var(--bg1);
+  border-left:1px solid var(--border);height:100%;overflow:hidden;}
+@media(max-width:900px){.ai-panel{height:480px;border-left:none;border-top:1px solid var(--border);}}
+.ai-hdr{padding:12px 16px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.ai-ico{width:30px;height:30px;border-radius:8px;background:var(--blue-dim);
+  border:1px solid rgba(77,166,255,0.3);display:flex;align-items:center;justify-content:center;font-size:14px;}
+.ai-t{font-size:13px;font-weight:500;color:var(--text);}
+.ai-s{font-size:10px;color:var(--text2);font-family:var(--mono);}
+.ai-mb{margin-left:auto;font-size:9px;font-family:var(--mono);padding:3px 8px;border-radius:10px;
+  background:var(--blue-dim);color:var(--blue);border:1px solid rgba(77,166,255,0.25);}
+.ai-msgs{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px;}
+.ai-msgs::-webkit-scrollbar{width:3px;}
+.ai-msgs::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+.msg{display:flex;gap:8px;animation:fi .3s ease;}
+@keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.msg-u{flex-direction:row-reverse;}
+.mav{width:28px;height:28px;border-radius:8px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;font-family:var(--mono);}
+.mav-ai{background:var(--blue-dim);color:var(--blue);border:1px solid rgba(77,166,255,0.25);}
+.mav-u{background:var(--green-dim);color:var(--green);border:1px solid rgba(0,232,122,0.25);}
+.mb{max-width:86%;padding:9px 12px;border-radius:10px;font-size:12px;line-height:1.65;font-family:var(--sans);}
+.mb-ai{background:var(--bg2);border:1px solid var(--border);color:var(--text);border-radius:2px 10px 10px 10px;}
+.mb-u{background:var(--green-dim);border:1px solid rgba(0,232,122,0.2);color:var(--text);border-radius:10px 2px 10px 10px;}
+.mb strong{color:var(--green);font-weight:600;}
+.tag{display:inline-block;font-family:var(--mono);font-size:10px;padding:1px 6px;border-radius:4px;
+  margin:0 2px;background:var(--bg3);color:var(--green2);border:1px solid var(--border);}
+.wtag{background:var(--amber-dim);color:var(--amber);border-color:rgba(245,166,35,0.3);}
+.etag{background:var(--red-dim);color:var(--red);border-color:rgba(255,68,68,0.3);}
+.mt{font-size:9px;color:var(--text3);font-family:var(--mono);margin-top:3px;}
+.tdot{width:6px;height:6px;border-radius:50%;background:var(--text3);animation:td 1.2s infinite;}
+.tdot:nth-child(2){animation-delay:.2s;} .tdot:nth-child(3){animation-delay:.4s;}
+@keyframes td{0%,80%,100%{transform:scale(.6);opacity:.4}40%{transform:scale(1);opacity:1}}
+.typing{display:flex;align-items:center;gap:4px;padding:8px 0;}
+.ai-sugg{display:flex;gap:5px;flex-wrap:wrap;padding:8px 14px 0;flex-shrink:0;}
+.sbtn{font-size:10px;padding:4px 10px;border-radius:14px;border:1px solid var(--border2);
+  background:var(--bg2);color:var(--text2);cursor:pointer;font-family:var(--mono);
+  transition:all .15s;white-space:nowrap;}
+.sbtn:hover{border-color:var(--green);color:var(--green);background:var(--green-dim2);}
+.ai-inp{padding:10px 14px;border-top:1px solid var(--border);
+  display:flex;gap:8px;align-items:flex-end;flex-shrink:0;}
+textarea#aiIn{flex:1;background:var(--bg2);border:1px solid var(--border2);border-radius:8px;
+  color:var(--text);font-family:var(--sans);font-size:12px;padding:8px 10px;resize:none;
+  outline:none;min-height:38px;max-height:100px;line-height:1.5;transition:border-color .15s;}
+textarea#aiIn:focus{border-color:var(--green);}
+textarea#aiIn::placeholder{color:var(--text3);}
+.sndbtn{width:36px;height:36px;border-radius:8px;flex-shrink:0;
+  background:var(--green3);border:1px solid var(--green2);color:var(--green);
+  cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;transition:all .15s;}
+.sndbtn:hover{background:var(--green2);color:#000;}
+.sndbtn:disabled{opacity:.35;cursor:not-allowed;}
+.spdbtn{font-size:10px;padding:4px 8px;border:1px solid var(--border2);color:var(--text2);
+  background:transparent;border-radius:4px;cursor:pointer;font-family:var(--mono);
+  transition:all .15s;line-height:1;}
+.spdbtn:hover{border-color:var(--green);color:var(--green);}
+.spdbtn:active{background:var(--green-dim);}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">
+    <div class="logo-badge">PA</div>
+    <div>
+      <div class="logo-text">PROFIBUS PA — Analisador de Sinal</div>
+      <div class="logo-sub">MBP IEC 61158-2 · 31.25 kbps · ±450 mV · Sinal real com estrutura de telegrama</div>
+    </div>
+  </div>
+  <div class="chips">
+    <span id="tlChip" class="chip chip-g"><span class="cdot cdot-g" id="tlDot"></span><span id="tlTxt">REDE OK</span></span>
+    <span class="chip chip-g">31.25 kbps</span>
+    <span id="vdcChip" class="chip chip-g">Vdc: 28.4 V</span>
+  </div>
+</div>
+
+<div class="main">
+
+<!-- ════ LEFT ════ -->
+<div class="left">
+
+  <div class="sec">Condição / Tipo de Falha</div>
+  <div class="fgrid" id="faultGrid">
+    <button class="fbtn active" data-fault="ideal">Sinal ideal</button>
+    <button class="fbtn" data-fault="missing_term">Term. ausente</button>
+    <button class="fbtn" data-fault="extra_term">Term. extra</button>
+    <button class="fbtn" data-fault="short_ab">Curto A-B</button>
+    <button class="fbtn" data-fault="short_shield">Curto B-Shield</button>
+    <button class="fbtn" data-fault="emi_low">EMI 50/60 Hz</button>
+    <button class="fbtn" data-fault="emi_high">EMI VFD</button>
+    <button class="fbtn" data-fault="reflection">Reflexão</button>
+    <button class="fbtn" data-fault="low_voltage">Tensão baixa</button>
+    <button class="fbtn" data-fault="water">Água/corrosão</button>
+    <button class="fbtn" data-fault="dup_addr">End. duplicado</button>
+    <button class="fbtn" data-fault="cable_long">Cabo longo</button>
+    <button class="fbtn" data-fault="jitter">Jitter excessivo</button>
+    <button class="fbtn" data-fault="noise_floor">Ruído de fundo</button>
+  </div>
+
+  <div class="ctrl">
+    <div class="cg"><span class="cl">MODO</span>
+      <select id="modeSelect">
+        <option value="diff">B−A Diff</option>
+        <option value="a">Linha A</option>
+        <option value="b">Linha B</option>
+        <option value="ab">A+B</option>
+      </select></div>
+    <div class="cg"><span class="cl">ESCALA Y</span>
+      <select id="scaleSelect">
+        <option value="300">±300mV</option>
+        <option value="500" selected>±500mV</option>
+        <option value="1000">±1000mV</option>
+      </select></div>
+    <div class="cg"><span class="cl">ZOOM X</span>
+      <input type="range" id="zoomSlider" min="1" max="8" step=".5" value="1">
+      <span class="cl" id="zoomVal">1×</span></div>
+    <div class="cg"><span class="cl">RUÍDO</span>
+      <input type="range" id="noiseSlider" min="0" max="80" step="5" value="12"></div>
+    <div class="cg" style="gap:3px;">
+      <span class="cl">VEL</span>
+      <button class="spdbtn" id="spdDown" title="Mais lento">◀◀</button>
+      <span class="cl" id="spdVal" style="min-width:34px;text-align:center;">1×</span>
+      <button class="spdbtn" id="spdUp"   title="Mais rápido">▶▶</button>
+    </div>
+    <button class="fbz" id="freezeBtn">❚❚ FREEZE</button>
+  </div>
+
+  <div class="scope-wrap sh">
+    <div class="yruler"><canvas id="yRuler"></canvas></div>
+    <div class="scope-inner">
+      <canvas id="mainScope"></canvas>
+      <div class="sol">
+        <div class="sc" id="lblMode">B−A Diferencial</div>
+        <div class="sc" id="lblScale">±500 mV</div>
+        <div class="sc" id="lblTrig">TRIG AUTO</div>
+      </div>
+      <div class="sor">
+        <div class="sc" id="lblVpk">Vpk: ±450 mV</div>
+        <div class="sc" id="lblVpp">Vpp: 900 mV</div>
+        <div class="sc" id="lblIdle">Idle: 1.00 V</div>
+        <div class="sc" id="lblVdc2">Vdc: 28.4 V</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mgrid">
+    <div class="mcard">
+      <div class="mc-t">Tensão DC do Segmento</div>
+      <div class="vt"><div id="vdcFill" class="vf" style="width:75%;background:#007a3f;"></div><div id="vdcNeedle" class="vn" style="left:75%;"></div></div>
+      <div class="vtk"><span>0V</span><span>9V</span><span>18V</span><span>24V</span><span>32V</span></div>
+      <div style="margin-top:6px;font-size:13px;font-weight:600;font-family:var(--mono);" id="vdcVal" class="ok">28.4 V</div>
+    </div>
+    <div class="mcard">
+      <div class="mc-t">Qualidade do Sinal</div>
+      <div class="bm"><span class="bl">SNR</span><div class="bt"><div id="snrN" class="bn" style="left:80%;"></div></div><span class="bv ok" id="snrVal">24.1 dB</span></div>
+      <div class="bm"><span class="bl">Slope</span><div class="bt"><div id="slopeN" class="bn" style="left:75%;"></div></div><span class="bv ok" id="slopeVal">1.80 V/µs</span></div>
+      <div class="bm"><span class="bl">Jitter</span><div class="bt"><div id="jitterN" class="bn" style="left:90%;"></div></div><span class="bv ok" id="jitterVal">0.8 µs</span></div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="metrics">Métricas</div>
+    <div class="tab" data-tab="bargraph">Barras</div>
+    <div class="tab" data-tab="qual">Qualidade</div>
+  </div>
+  <div class="tc active" id="tab-metrics"><div class="mr" id="mrow"></div></div>
+  <div class="tc" id="tab-bargraph">
+    <div style="font-size:9px;font-family:var(--mono);color:var(--text3);margin-bottom:6px;">AMPLITUDE AC Vpk POR DEVICE (mV)</div>
+    <div class="bgw">
+      <div class="bgsc"><span>800</span><span>600</span><span>450</span><span>300</span><span>0</span></div>
+      <div style="flex:1;position:relative;">
+        <div id="bgRef" style="position:absolute;top:0;left:0;right:0;height:120px;pointer-events:none;"></div>
+        <div class="bgd" id="bgDev"></div>
+      </div>
+    </div>
+    <div style="margin-top:6px;font-size:9px;font-family:var(--mono);color:var(--text3);padding:5px 8px;background:var(--bg2);border-radius:5px;border-left:2px solid var(--green3);">
+      Vpk = Imod × Z_seg = 9 mA × 50 Ω = 450 mV nominal
+    </div>
+  </div>
+  <div class="tc" id="tab-qual"><div id="qualBars"></div></div>
+
+</div>
+
+<!-- ════ AI PANEL ════ -->
+<div class="ai-panel">
+  <div class="ai-hdr">
+    <div class="ai-ico">🤖</div>
+    <div><div class="ai-t">Engenheiro de Redes PA</div><div class="ai-s">Especialista PROFIBUS · IEC 61158-2</div></div>
+    <span class="ai-mb">Claude AI</span>
+  </div>
+  <div class="ai-sugg" id="suggWrap">
+    <button class="sbtn" onclick="askS(this)">O que é jitter no PA?</button>
+    <button class="sbtn" onclick="askS(this)">Como diagnosticar EMI?</button>
+    <button class="sbtn" onclick="askS(this)">O que causa reflexão?</button>
+    <button class="sbtn" onclick="askS(this)">Explique idle voltage</button>
+    <button class="sbtn" onclick="askS(this)">O que é noise floor?</button>
+    <button class="sbtn" onclick="askS(this)">Slew rate ideal PA?</button>
+  </div>
+  <div class="ai-msgs" id="aiMsgs">
+    <div class="msg">
+      <div class="mav mav-ai">AI</div>
+      <div>
+        <div class="mb mb-ai">Olá! Sou seu <strong>Engenheiro de Redes PROFIBUS PA</strong>.<br><br>
+        Selecione qualquer falha no osciloscópio — explico o fenômeno físico na camada MBP, as causas raiz e como corrigir em campo.<br><br>
+        Pergunte sobre <span class="tag">jitter</span>, <span class="tag">noise floor</span>, <span class="tag">slew rate</span>, <span class="tag">idle voltage</span>, <span class="tag">preamble</span>, <span class="tag">reflexão</span> e qualquer parâmetro do sinal PA.</div>
+        <div class="mt">agora</div>
+      </div>
+    </div>
+  </div>
+  <div class="ai-inp">
+    <textarea id="aiIn" placeholder="Pergunte sobre o sinal, a falha, ou qualquer parâmetro..." rows="1"></textarea>
+    <button class="sndbtn" id="sendBtn" onclick="sendMsg()">➤</button>
+  </div>
+</div>
+
+</div><!-- main -->
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════
+// PROFIBUS PA — MOTOR DE SINAL MBP IEC 61158-2
+//
+// Física real:
+//   - 31.25 kbps → bit period = 32 µs
+//   - Modulação de corrente: ±9 mA sobre impedância AC de 50 Ω
+//   - Vpk = 9 mA × 50 Ω = ±450 mV
+//   - Codificação Manchester biphase-L:
+//       bit 1: corrente +I na 1ª metade → -I na 2ª (transição ↓ no centro)
+//       bit 0: corrente -I na 1ª metade → +I na 2ª (transição ↑ no centro)
+//       No diferencial B-A o bit 1 aparece como transição de cima pra baixo
+//   - Cada telegrama: SYN_idle → PREAMBLE → SD → DATA → ED → SYN_idle
+//   - SYN idle: ≥33 bits de corrente zero (bus em repouso)
+//   - PREAMBLE: 2 bytes (16 bits) alternados 10101010 10101010
+//
+// Forma de onda:
+//   - Bordas suavizadas com sigmoid (k=5.5 típico segmento real)
+//   - Platô com leve decaimento RC capacitivo (0.8%)
+//   - Arredondamento de ombro por indutância do acoplador
+//   - Linha fina: 1.0 px
+// ═══════════════════════════════════════════════════════════════════════
+
+// ── ESTRUTURA DE TELEGRAMA PA ─────────────────────────────────────────
+// Constante: define um telegrama típico de ciclo de bus PA
+// Bit = -1 significa idle (corrente zero)
+// SYN_LEN pequeno para o burst de dados predominar na tela
+const SYN_LEN  = 4;  // bits de idle — mínimo, burst predomina na tela
+const PREAMBLE = [1,0,1,0,1,0,1,0, 1,0,1,0,1,0,1,0]; // 2 bytes preamble
+const START_DEL= [0,1,1,0,1,0,0,1]; // SD2 (0x68)
+const DATA     = [0,1,1,0,1,0,0,0, 0,0,0,1,0,1,1,0,
+                  1,0,0,1,0,1,1,1, 0,1,1,0,0,0,1,0,
+                  1,1,0,0,1,0,1,0, 0,1,0,1,1,1,0,0,
+                  1,0,1,1,0,0,1,1, 0,0,1,0,0,1,0,1]; // 8 bytes dados
+const END_DEL  = [0,1,0,0,0,1,0,1]; // ED
+const SYN_BIT  = -1; // marcador de idle
+
+function buildTelegram() {
+  const syn = Array(SYN_LEN).fill(SYN_BIT);
+  return [...syn, ...PREAMBLE, ...START_DEL, ...DATA, ...END_DEL, ...syn];
+}
+const BASE_TELEGRAM = buildTelegram();
+const TOTAL_BITS    = BASE_TELEGRAM.length;
+
+// ── SIGMOID — controla o slew rate ───────────────────────────────────
+function sig(t, k) { return 1 / (1 + Math.exp(-k * (t - 0.5))); }
+
+// ── VALOR DO SINAL em uma fase ph dentro de um bit ───────────────────
+// ph:       0..1 dentro do bit period
+// sv, ev:   nível de início e fim do bit (−1 ou +1)
+// k:        slew rate
+// retorna:  valor normalizado −1..+1
+function bitVal(ph, sv, ev, k) {
+  // Janela de transição centrada em 0.5 do bit:
+  // começa em 30%, termina em 70% → 40% do bit period
+  const t0 = 0.30, t1 = 0.70;
+  let v;
+  if (ph < t0) {
+    // Platô inicial: leve decaimento capacitivo
+    v = sv * (1 - 0.008 * (ph / t0));
+  } else if (ph < t1) {
+    // Transição: curva-S sigmoid
+    v = sv + (ev - sv) * sig((ph - t0) / (t1 - t0), k);
+  } else {
+    // Platô final: leve assento capacitivo
+    v = ev * (1 - 0.006 * ((1 - ph) / (1 - t1)));
+  }
+  // Arredondamento orgânico de ombro (indutor do acoplador)
+  return v + 0.014 * Math.sin(ph * Math.PI);
+}
+
+// ── IDLE: nível real de repouso do barramento ─────────────────────────
+// Com 2 terminações ativas, o idle voltage diferencial é ~+1 V
+// (as terminações puxam o barramento para um nível definido)
+// Normalizado: 1 V / 450 mV = ~0.222 da amplitude nominal
+const IDLE_LEVEL = 0.10; // ~45 mV em termos normalizados (visível mas discreto)
+
+function idleVal(ph, blendIn, blendOut) {
+  // Nível de repouso com leve oscilação residual da capacitância
+  const residual = 0.018 * Math.sin(ph * Math.PI * 3.1 + 0.8);
+  const base     = IDLE_LEVEL + residual;
+  // Blend suave de entrada (vindo do burst) e saída (indo para burst)
+  if (blendIn  > 0) return base * blendIn  + 0 * (1 - blendIn);
+  if (blendOut > 0) return base * blendOut + 0 * (1 - blendOut);
+  return base;
+}
+
+// ── FUNÇÃO PRINCIPAL DO SINAL ─────────────────────────────────────────
+// xNorm:      0..1 → posição ao longo da janela de tempo total
+// telegram:   array de bits (−1 = idle, 0/1 = bit Manchester)
+// k:          slew rate
+// retorna:    amplitude normalizada −1..+1
+function signalAt(xNorm, telegram, k) {
+  const pos    = xNorm * TOTAL_BITS;
+  const bitIdx = Math.min(Math.floor(pos), telegram.length - 1);
+  const ph     = pos - bitIdx; // 0..1 dentro do bit atual
+
+  const bit = telegram[bitIdx];
+
+  // ── IDLE ──
+  if (bit === SYN_BIT) {
+    const prevBit = bitIdx > 0 ? telegram[bitIdx - 1] : SYN_BIT;
+    const nextBit = bitIdx < telegram.length - 1 ? telegram[bitIdx + 1] : SYN_BIT;
+    const isEntry = prevBit !== SYN_BIT;
+    const isExit  = nextBit !== SYN_BIT;
+
+    if (isEntry) {
+      // Decaimento exponencial do último nível para o idle voltage
+      const lastVal = prevBit === 1 ? -1 : 1;
+      const decay   = Math.exp(-ph * 4.5);
+      return lastVal * decay * 0.6 + idleVal(ph, 1 - decay, 0);
+    } else if (isExit) {
+      return idleVal(ph, 0, 1 - ph * 0.4);
+    }
+    return idleVal(ph, 0, 0);
+  }
+
+  // ── BIT MANCHESTER ──
+  // Determina startVal: continuidade com bit anterior
+  let sv = 0;
+  if (bitIdx > 0) {
+    const prev = telegram[bitIdx - 1];
+    if (prev === SYN_BIT) {
+      // Vem do idle: começa em zero e entra no nível correto
+      sv = bit === 1 ? 0.1 : -0.1;
+    } else {
+      // Manchester IEC 61158-2:
+      // bit 1 → sv=+1, ev=-1 (corrente positiva → negativa)
+      // bit 0 → sv=-1, ev=+1 (corrente negativa → positiva)
+      // No diferencial B-A: bit 1 aparece ↓ (positivo→negativo)
+      sv = prev === 1 ? -1 : 1;
+    }
+  } else {
+    sv = bit === 1 ? 1 : -1;
+  }
+
+  const ev = bit === 1 ? -1 : 1;
+
+  return bitVal(ph, sv, ev, k);
+}
+
+// ── FAULT DATABASE ────────────────────────────────────────────────────
+// Cada fault define:
+//   k:       slew rate (2=muito suave/cabo longo, 5.5=típico real, 14=rígido)
+//   amp:     amplitude relativa (1.0 = 450 mV nominal)
+//   noise:   amplitude de ruído branco base
+//   distFn:  função de distorção adicional f(xNorm,t,ph,v) → delta
+//   telegramFn: opcional — retorna um telegram modificado para a falha
+const FD = {
+
+  ideal: {
+    label:"Sinal ideal — ±450 mV",
+    vdc:28.4, vpk:450, vpp:900, idle:1.00, snr:24.1, slope:1.80, jitter:0.8,
+    status:"ok", statusTxt:"REDE OK",
+    bargraph:[450,448,455,442,450],
+    params:{vdc:100,vpk:100,idle:100,snr:100,slope:100,noise:100},
+    wf:{ k:5.5, amp:1.00, noise:0.010 },
+    ai_ctx:"sinal ideal com todos os parâmetros dentro do nominal IEC 61158-2"
+  },
+
+  missing_term: {
+    label:"Terminação ausente — overshoot ±680 mV",
+    vdc:27.8, vpk:680, vpp:1360, idle:0.38, snr:9.2, slope:1.1, jitter:4.2,
+    status:"warn", statusTxt:"ALERTA",
+    bargraph:[290,195,448,165,240],
+    params:{vdc:90,vpk:40,idle:20,snr:38,slope:50,noise:35},
+    wf:{ k:5.5, amp:1.00, noise:0.018,
+      distFn:(xN,t,ph,v) => {
+        // Overshoot nas bordas de transição + reflexão defasada
+        const over  = (ph > 0.27 && ph < 0.35) || (ph > 0.67 && ph < 0.75)
+                    ? 0.48 * Math.sin((ph % 0.5 - 0.28) * Math.PI / 0.08) : 0;
+        const refl  = 0.38 * Math.sin(xN * 180 + t * 0.04)
+                    * Math.exp(-(ph < 0.5 ? ph : 1-ph) * 2.5);
+        return over + refl;
+      }
+    },
+    ai_ctx:"terminação ausente causando overshoot de 680 mV e idle de 0.38 V"
+  },
+
+  extra_term: {
+    label:"Terminação extra — atenuado ±190 mV",
+    vdc:26.5, vpk:190, vpp:380, idle:0.62, snr:12.4, slope:0.9, jitter:2.1,
+    status:"warn", statusTxt:"ALERTA",
+    bargraph:[180,165,195,210,175],
+    params:{vdc:82,vpk:30,idle:50,snr:48,slope:40,noise:70},
+    wf:{ k:5.5, amp:0.39, noise:0.022,
+      distFn:(xN,t,ph,v) => 0.05 * Math.sin(xN * 80 + t * 0.025)
+    },
+    ai_ctx:"3 terminadores em paralelo (Z≈33Ω) atenuando o sinal para 190 mV"
+  },
+
+  short_ab: {
+    label:"Curto A-B — sinal ≈ 0",
+    vdc:13.2, vpk:12, vpp:24, idle:0.0, snr:1.1, slope:0.0, jitter:0,
+    status:"err", statusTxt:"FALHA",
+    bargraph:[10,0,15,8,0],
+    params:{vdc:40,vpk:2,idle:0,snr:4,slope:0,noise:0},
+    wf:{ k:5.5, amp:0.02, noise:0.040,
+      distFn:(xN,t,ph,v) => -v * 0.98 + 0.022 * (Math.random()-0.5)
+    },
+    ai_ctx:"curto A-B colapsando Vdc para 13 V e zerando o sinal de modulação"
+  },
+
+  short_shield: {
+    label:"Curto B-Shield — assimetria",
+    vdc:25.1, vpk:270, vpp:540, idle:0.55, snr:7.8, slope:1.0, jitter:3.5,
+    status:"err", statusTxt:"FALHA",
+    bargraph:[255,105,285,82,185],
+    params:{vdc:78,vpk:40,idle:40,snr:30,slope:45,noise:20},
+    wf:{ k:5.5, amp:0.58, noise:0.025,
+      distFn:(xN,t,ph,v) => 0.10 * Math.sin(xN * 90 + t * 0.03)
+                           + 0.05 * Math.cos(ph * Math.PI)
+    },
+    ai_ctx:"curto B-Shield causando assimetria diferencial e corrente de shield elevada"
+  },
+
+  emi_low: {
+    label:"EMI 50/60 Hz — ruído periódico",
+    vdc:28.0, vpk:455, vpp:910, idle:0.95, snr:11.2, slope:1.6, jitter:3.8,
+    status:"warn", statusTxt:"ALERTA",
+    bargraph:[380,355,375,325,392],
+    params:{vdc:88,vpk:90,idle:85,snr:43,slope:82,noise:15},
+    wf:{ k:5.5, amp:1.00, noise:0.015,
+      distFn:(xN,t,ph,v) => 0.28 * Math.sin(xN * 5.5 + t * 0.038)
+    },
+    ai_ctx:"interferência EMI de 50/60 Hz com ruído periódico sobreposto ao sinal"
+  },
+
+  emi_high: {
+    label:"EMI VFD — picos erráticos",
+    vdc:27.5, vpk:450, vpp:900, idle:0.92, snr:6.3, slope:1.5, jitter:8.2,
+    status:"err", statusTxt:"FALHA",
+    bargraph:[320,185,355,140,260],
+    params:{vdc:86,vpk:88,idle:80,snr:24,slope:78,noise:5},
+    wf:{ k:5.5, amp:1.00, noise:0.018,
+      distFn:(xN,t,ph,v) => {
+        const hf = 0.34 * Math.sin(xN * 260 + t * 0.12)
+                 + 0.19 * Math.sin(xN * 510 + t * 0.22);
+        const sp = Math.random() < 0.033 ? (Math.random()-0.5) * 0.85 : 0;
+        return hf + sp;
+      }
+    },
+    ai_ctx:"EMI de VFD com picos erráticos de alta frequência e jitter de 8.2 µs"
+  },
+
+  reflection: {
+    label:"Reflexão — degrau duplo ±520 mV",
+    vdc:28.1, vpk:520, vpp:1040, idle:0.98, snr:13.5, slope:1.4, jitter:2.8,
+    status:"warn", statusTxt:"ALERTA",
+    bargraph:[430,285,415,260,375],
+    params:{vdc:88,vpk:55,idle:90,snr:52,slope:60,noise:45},
+    wf:{ k:5.5, amp:0.92, noise:0.016,
+      distFn:(xN,t,ph,v) => {
+        // Degrau duplo suave nas bordas de transição
+        const r1 = 0.24 * Math.exp(-Math.pow((ph-0.33)*9,2)) * Math.sign(v||1);
+        const r2 = 0.15 * Math.exp(-Math.pow((ph-0.67)*9,2)) * (-Math.sign(v||1));
+        return r1 + r2;
+      }
+    },
+    ai_ctx:"reflexão por stub longo ou Zc incorreto, gerando overshoot de 520 mV com degrau duplo"
+  },
+
+  low_voltage: {
+    label:"Tensão baixa — ±155 mV",
+    vdc:10.8, vpk:155, vpp:310, idle:0.28, snr:8.1, slope:0.5, jitter:1.5,
+    status:"err", statusTxt:"FALHA",
+    bargraph:[140,82,165,62,110],
+    params:{vdc:20,vpk:20,idle:18,snr:31,slope:22,noise:62},
+    // k menor: corrente baixa → curva de carga RC mais lenta
+    wf:{ k:4.5, amp:0.30, noise:0.030 },
+    ai_ctx:"tensão DC de 10.8 V abaixo do mínimo, modulação fraca de apenas 155 mV"
+  },
+
+  water: {
+    label:"Água / corrosão — ±315 mV",
+    vdc:26.9, vpk:315, vpp:630, idle:0.80, snr:7.2, slope:1.3, jitter:5.1,
+    status:"err", statusTxt:"FALHA",
+    bargraph:[290,125,320,100,240],
+    params:{vdc:84,vpk:72,idle:72,snr:27,slope:68,noise:8},
+    wf:{ k:5.0, amp:0.74, noise:0.045,
+      distFn:(xN,t,ph,v) => 0.24 * (Math.random()-0.5)
+                           + 0.11 * Math.sin(xN * 175 + t * 0.07)
+    },
+    ai_ctx:"umidade/corrosão em conector com ruído randômico e Vpk de 315 mV"
+  },
+
+  dup_addr: {
+    label:"Endereço duplicado — colisão",
+    vdc:27.9, vpk:450, vpp:900, idle:0.90, snr:8.8, slope:1.2, jitter:12.0,
+    status:"err", statusTxt:"FALHA",
+    bargraph:[448,760,445,452,446],
+    params:{vdc:87,vpk:88,idle:82,snr:34,slope:55,noise:25},
+    wf:{ k:5.5, amp:0.55, noise:0.020,
+      distFn:(xN,t,ph,v) => {
+        // Segundo sinal defasado 9.2% do bit period (colisão assíncrona)
+        const offset = 0.092;
+        const ph2 = ((ph + offset) % 1);
+        const sv2  = ph2 < 0.5 ? 1 : -1;
+        const bit2val = sv2 * 0.80 * (1 - 0.008*(ph2 < 0.5 ? ph2/0.5 : (1-ph2)/0.5));
+        return bit2val * 0.44;
+      }
+    },
+    ai_ctx:"endereço duplicado causando colisão com dois transmissores simultâneos e jitter de 12 µs"
+  },
+
+  cable_long: {
+    label:"Cabo longo — ±188 mV, bordas suaves",
+    vdc:27.2, vpk:188, vpp:376, idle:0.85, snr:11.0, slope:0.6, jitter:1.8,
+    status:"warn", statusTxt:"ALERTA",
+    bargraph:[175,155,202,142,168],
+    params:{vdc:85,vpk:28,idle:78,snr:42,slope:28,noise:68},
+    // k=2.5: 1900m de cabo → muito mais suave, quase senoidal
+    wf:{ k:2.5, amp:0.40, noise:0.022 },
+    ai_ctx:"cabo longo (1900m) atenuando para 188 mV com bordas muito arredondadas pelo filtro RC"
+  },
+
+  jitter: {
+    label:"Jitter excessivo — 15 µs",
+    vdc:28.2, vpk:440, vpp:880, idle:0.96, snr:10.5, slope:1.5, jitter:15.0,
+    status:"err", statusTxt:"FALHA",
+    bargraph:[410,395,420,380,405],
+    params:{vdc:92,vpk:95,idle:90,snr:40,slope:75,noise:30},
+    wf:{ k:5.5, amp:0.96, noise:0.018,
+      distFn:(xN,t,ph,v) => {
+        // Jitter: variação temporal da posição das bordas
+        const jphase = 0.13 * Math.sin(t * 0.27) * (0.5 + 0.5*Math.random());
+        return jphase * Math.cos(ph * Math.PI * 2)
+             + 0.06 * Math.sin(xN * 130 + t * 0.19);
+      }
+    },
+    ai_ctx:"jitter excessivo de 15 µs causando variação temporal das bordas e perda de sincronismo"
+  },
+
+  noise_floor: {
+    label:"Ruído de fundo — SNR 8 dB",
+    vdc:28.0, vpk:445, vpp:890, idle:0.94, snr:8.0, slope:1.7, jitter:2.2,
+    status:"warn", statusTxt:"ALERTA",
+    bargraph:[415,400,430,395,420],
+    params:{vdc:90,vpk:96,idle:88,snr:30,slope:85,noise:12},
+    wf:{ k:5.5, amp:0.93, noise:0.025,
+      distFn:(xN,t,ph,v) =>
+        0.14 * (Math.random()-0.5)
+      + 0.10 * Math.sin(xN * 305 + t * 0.26)
+      + 0.07 * Math.sin(xN * 730 + t * 0.41)
+    },
+    ai_ctx:"noise floor elevado com SNR de 8 dB — ruído persistente em múltiplas frequências"
+  },
+};
+
+// ── ESTADO GLOBAL ────────────────────────────────────────────────────
+let cf       = 'ideal';
+let mode     = 'diff';
+let scaleMV  = 500;
+let zoom     = 1;
+let noiseAdd = 12;
+let frozen   = false;
+let af       = 0;
+let speed    = 1.0;   // multiplicador de velocidade: 0.25x a 8x
+const SPEEDS = [0.1, 0.25, 0.5, 1, 2, 4, 8];
+let spdIdx   = 3;     // índice em SPEEDS (1× por padrão)
+const DPR    = window.devicePixelRatio || 1;
+const NDIVS  = 10;     // divisões verticais da régua
+
+const scopeEl = document.getElementById('mainScope');
+const sCtx    = scopeEl.getContext('2d');
+const rulerEl = document.getElementById('yRuler');
+const rCtx    = rulerEl.getContext('2d');
+
+// ── TAMANHO DOS CANVAS ────────────────────────────────────────────────
+function setSize() {
+  const inner = document.querySelector('.scope-inner');
+  const outer = document.querySelector('.scope-wrap');
+  const H = outer.clientHeight;
+  const W = inner.clientWidth;
+  scopeEl.width  = W * DPR; scopeEl.height = H * DPR;
+  scopeEl.style.width  = W + 'px'; scopeEl.style.height = H + 'px';
+  sCtx.setTransform(1,0,0,1,0,0); sCtx.scale(DPR, DPR);
+  rulerEl.width  = 54 * DPR; rulerEl.height = H * DPR;
+  rulerEl.style.width  = '54px'; rulerEl.style.height = H + 'px';
+  rCtx.setTransform(1,0,0,1,0,0); rCtx.scale(DPR, DPR);
+  drawRuler(H);
+}
+
+// ── RÉGUA VERTICAL ────────────────────────────────────────────────────
+function drawRuler(H) {
+  rCtx.clearRect(0, 0, 54, H);
+  const mVpDiv = (scaleMV * 2) / NDIVS; // mV por divisão
+  rCtx.font = '9px JetBrains Mono, monospace';
+
+  for (let i = 0; i <= NDIVS; i++) {
+    const py  = i * (H / NDIVS);
+    const mV  = scaleMV - i * mVpDiv;
+    const isZ = Math.abs(mV) < 0.01;
+    const isM = (i % 2 === 0);
+
+    // Tick
+    rCtx.strokeStyle = isZ ? 'rgba(0,232,122,1)' : isM ? 'rgba(0,232,122,0.55)' : 'rgba(0,232,122,0.18)';
+    rCtx.lineWidth   = isZ ? 1.8 : isM ? 0.9 : 0.5;
+    const tw = isZ ? 52 : isM ? 34 : 18;
+    rCtx.beginPath(); rCtx.moveTo(54-tw, py); rCtx.lineTo(54, py); rCtx.stroke();
+
+    // Label
+    if (isM || isZ) {
+      const lbl = isZ ? '0' :
+        (Math.abs(mV) >= 1000 ? (mV>0?'+':'') + (mV/1000).toFixed(1) + 'V' :
+         (mV>0?'+':'') + Math.round(mV) + 'mV');
+      rCtx.fillStyle  = isZ ? '#00e87a' : mV > 0 ? 'rgba(0,232,122,0.72)' : 'rgba(255,100,100,0.72)';
+      rCtx.textAlign  = 'right';
+      rCtx.fillText(lbl, 52, py + (i===0 ? 9 : i===NDIVS ? -2 : 3.5));
+    }
+  }
+
+  // Marcadores ±450 mV nominal
+  const n450  = H/2 - (450/scaleMV) * (H/2);
+  const nN450 = H/2 + (450/scaleMV) * (H/2);
+  if (n450 >= 0 && n450 <= H) {
+    rCtx.strokeStyle = 'rgba(245,166,35,0.45)'; rCtx.setLineDash([2,3]); rCtx.lineWidth = 0.8;
+    rCtx.beginPath(); rCtx.moveTo(0, n450);  rCtx.lineTo(54, n450);  rCtx.stroke();
+    rCtx.beginPath(); rCtx.moveTo(0, nN450); rCtx.lineTo(54, nN450); rCtx.stroke();
+    rCtx.setLineDash([]);
+    rCtx.fillStyle = 'rgba(245,166,35,0.62)'; rCtx.textAlign = 'right';
+    rCtx.font = '8px JetBrains Mono, monospace';
+    rCtx.fillText('+450', 52, n450 - 1);
+    rCtx.fillText('-450', 52, nN450 + 8);
+  }
+
+  // Label rotacionado "mV/div"
+  rCtx.save();
+  rCtx.translate(8, H/2); rCtx.rotate(-Math.PI/2);
+  rCtx.font = '9px JetBrains Mono, monospace';
+  rCtx.fillStyle = 'rgba(0,232,122,0.3)'; rCtx.textAlign = 'center';
+  rCtx.fillText('mV/div', 0, 0);
+  rCtx.restore();
+
+  // Valor mV/div no rodapé
+  rCtx.font = '9px JetBrains Mono, monospace'; rCtx.textAlign = 'center';
+  rCtx.fillStyle = 'rgba(0,232,122,0.5)';
+  rCtx.fillText(Math.round(mVpDiv) + 'mV', 27, H - 4);
+}
+
+// ── GRID DO OSCILOSCÓPIO ──────────────────────────────────────────────
+function drawGrid(W, H) {
+  sCtx.strokeStyle = 'rgba(0,180,100,0.06)'; sCtx.lineWidth = 0.5;
+  for (let i = 0; i <= 10; i++) {
+    sCtx.beginPath(); sCtx.moveTo(i*W/10, 0); sCtx.lineTo(i*W/10, H); sCtx.stroke();
+  }
+  for (let i = 0; i <= NDIVS; i++) {
+    sCtx.beginPath(); sCtx.moveTo(0, i*H/NDIVS); sCtx.lineTo(W, i*H/NDIVS); sCtx.stroke();
+  }
+  // Linha de zero
+  sCtx.strokeStyle = 'rgba(0,232,122,0.28)'; sCtx.lineWidth = 0.9;
+  sCtx.beginPath(); sCtx.moveTo(0, H/2); sCtx.lineTo(W, H/2); sCtx.stroke();
+  // Referências ±450 mV
+  const n450  = H/2 - (450/scaleMV) * (H/2);
+  const nN450 = H/2 + (450/scaleMV) * (H/2);
+  sCtx.strokeStyle = 'rgba(245,166,35,0.12)'; sCtx.setLineDash([4,4]); sCtx.lineWidth = 0.7;
+  sCtx.beginPath(); sCtx.moveTo(0, n450);  sCtx.lineTo(W, n450);  sCtx.stroke();
+  sCtx.beginPath(); sCtx.moveTo(0, nN450); sCtx.lineTo(W, nN450); sCtx.stroke();
+  sCtx.setLineDash([]);
+  sCtx.font = '9px JetBrains Mono, monospace';
+  sCtx.fillStyle = 'rgba(245,166,35,0.30)'; sCtx.textAlign = 'left';
+  sCtx.fillText('+450mV nominal', 4, n450 - 3);
+  sCtx.fillText('-450mV nominal', 4, nN450 + 11);
+}
+
+// ── RENDERIZA A FORMA DE ONDA ─────────────────────────────────────────
+function drawWave(W, H, t) {
+  const fd   = FD[cf];
+  const wf   = fd.wf;
+  const k    = wf.k;
+  const amp  = wf.amp;
+  const nzB  = (wf.noise || 0) + (noiseAdd / 3500);
+  const dist = wf.distFn || null;
+
+  const pxPerMV = (H/2) / scaleMV;
+  const yC      = H / 2;
+
+  // ── LÓGICA DE ZOOM E CENTRALIZAÇÃO ───────────────────────────────
+  // zoom=1 → cada bit ocupa W/TOTAL_BITS pixels (telegrama completo visível)
+  // zoom=4 → cada bit ocupa 4× mais pixels (zoom in — menos bits na tela)
+  // O sinal desliza horizontalmente via `af` (offset em bits)
+  // O burst é centralizado: ao aplicar zoom, o centro do telegrama
+  // (meio do burst de dados) permanece ancorado ao centro da tela
+
+  // Bits visíveis na janela
+  const bitsInView = TOTAL_BITS / zoom;
+
+  // Offset de animação em bits (avança com af * speed)
+  // O offset faz o sinal deslizar para a esquerda
+  const offsetBits = af % TOTAL_BITS;
+
+  const drawLine = (sign, col, alpha) => {
+    sCtx.beginPath();
+    sCtx.strokeStyle = col;
+    sCtx.globalAlpha = alpha;
+    sCtx.lineWidth   = 1.0;
+    let first = true;
+
+    for (let px = 0; px < W; px++) {
+      // Posição em bits no telegrama (com offset de animação)
+      // Centro da tela ancorado ao centro do telegrama quando zoom > 1
+      const centerBit   = TOTAL_BITS / 2; // centro do telegrama
+      const startBit    = centerBit - bitsInView / 2 + offsetBits;
+      const bitPos      = startBit + (px / W) * bitsInView;
+      // Wrap circular para o telegrama
+      const normInTel   = ((bitPos % TOTAL_BITS) + TOTAL_BITS) % TOTAL_BITS / TOTAL_BITS;
+
+      let v = signalAt(normInTel, BASE_TELEGRAM, k);
+
+      const bitIdxLocal = Math.min(Math.floor(normInTel * TOTAL_BITS), TOTAL_BITS-1);
+      const ph          = (normInTel * TOTAL_BITS) - bitIdxLocal;
+      if (dist) v += dist(normInTel, t, ph, v);
+
+      v += (Math.random() - 0.5) * nzB * 2;
+
+      const sigMV = v * amp * 450 * sign;
+      const py    = yC - sigMV * pxPerMV;
+
+      first ? (sCtx.moveTo(px, py), first = false) : sCtx.lineTo(px, py);
+    }
+    sCtx.stroke();
+    sCtx.globalAlpha = 1;
+  };
+
+  if (mode === 'ab') {
+    drawLine(+1, '#00e87a', 0.90);
+    drawLine(-1, '#f5a623', 0.75);
+    sCtx.font = '10px JetBrains Mono, monospace';
+    sCtx.fillStyle = '#00e87a'; sCtx.textAlign = 'left';
+    sCtx.fillText('A', 8, H-18);
+    sCtx.fillStyle = '#f5a623';
+    sCtx.fillText('B', 8, H-6);
+  } else if (mode === 'b') {
+    drawLine(-1, '#f5a623', 1);
+  } else if (mode === 'a') {
+    drawLine(+1, '#00e87a', 1);
+  } else {
+    // B-A diferencial (padrão)
+    drawLine(+1, '#00e87a', 1);
+  }
+
+  // Linha de trigger
+  sCtx.strokeStyle = 'rgba(245,166,35,0.18)'; sCtx.setLineDash([3,3]); sCtx.lineWidth = 0.7;
+  sCtx.beginPath(); sCtx.moveTo(0, yC - 18*pxPerMV); sCtx.lineTo(W, yC - 18*pxPerMV); sCtx.stroke();
+  sCtx.setLineDash([]);
+}
+
+// ── LOOP DE RENDER ────────────────────────────────────────────────────
+function render() {
+  if (frozen) return;
+  const W = scopeEl.width / DPR;
+  const H = scopeEl.height / DPR;
+  sCtx.clearRect(0, 0, W, H);
+  drawGrid(W, H);
+  drawWave(W, H, af);
+  // Velocidade controla quantos bits avançam por frame
+  // speed=1 → 0.3 bits/frame (suave)
+  // speed=0.1 → quase parado
+  // speed=8 → varredura rápida
+  af += 0.3 * speed;
+  requestAnimationFrame(render);
+}
+
+// ── ATUALIZA MÉTRICAS E UI ────────────────────────────────────────────
+function cls(v, ok, w) { return v >= ok ? 'ok' : v >= w ? 'wrn' : 'err'; }
+
+function updateMetrics() {
+  const fd = FD[cf];
+  document.getElementById('lblVpk').textContent = 'Vpk: ±' + fd.vpk + ' mV';
+  document.getElementById('lblVpk').className   = 'sc' + (fd.vpk>650||fd.vpk<50?' e':fd.vpk>520||fd.vpk<200?' w':'');
+  document.getElementById('lblVpp').textContent  = 'Vpp: ' + fd.vpp + ' mV';
+  document.getElementById('lblIdle').textContent = 'Idle: ' + fd.idle.toFixed(2) + ' V';
+  document.getElementById('lblIdle').className   = 'sc' + (fd.idle<0.6?' e':fd.idle<0.85?' w':'');
+  document.getElementById('lblVdc2').textContent = 'Vdc: ' + fd.vdc.toFixed(1) + ' V';
+
+  const vPct = Math.min(100, fd.vdc/32*100);
+  const vCol = fd.vdc<12 ? '#ff4444' : fd.vdc<18 ? '#f5a623' : '#00b85f';
+  document.getElementById('vdcFill').style.cssText   = 'width:'+vPct+'%;background:'+vCol+';';
+  document.getElementById('vdcNeedle').style.left    = vPct + '%';
+  document.getElementById('vdcVal').textContent      = fd.vdc.toFixed(1) + ' V';
+  document.getElementById('vdcVal').className        = cls(fd.vdc, 18, 12);
+  document.getElementById('vdcChip').textContent     = 'Vdc: ' + fd.vdc.toFixed(1) + ' V';
+  document.getElementById('vdcChip').className       = 'chip ' + (fd.vdc<12?'chip-r':fd.vdc<18?'chip-y':'chip-g');
+
+  const snrP = Math.min(100, (fd.snr/30)*100);
+  document.getElementById('snrN').style.left    = snrP + '%';
+  document.getElementById('snrVal').textContent = fd.snr.toFixed(1) + ' dB';
+  document.getElementById('snrVal').className   = 'bv ' + cls(fd.snr, 15, 10);
+
+  const sP = Math.min(100, (fd.slope/2.5)*100);
+  document.getElementById('slopeN').style.left    = sP + '%';
+  document.getElementById('slopeVal').textContent = fd.slope.toFixed(1) + ' V/µs';
+  document.getElementById('slopeVal').className   = 'bv ' + cls(fd.slope, 1.2, 0.8);
+
+  const jP = Math.max(2, 100 - (fd.jitter/20*100));
+  document.getElementById('jitterN').style.left    = jP + '%';
+  document.getElementById('jitterVal').textContent = fd.jitter.toFixed(1) + ' µs';
+  document.getElementById('jitterVal').className   = 'bv ' + (fd.jitter>10?'err':fd.jitter>5?'wrn':'ok');
+
+  const sc = {ok:'chip-g', warn:'chip-y', err:'chip-r'};
+  const dc = {ok:'cdot-g', warn:'cdot-y', err:'cdot-r'};
+  document.getElementById('tlChip').className = 'chip ' + sc[fd.status];
+  document.getElementById('tlDot').className  = 'cdot ' + dc[fd.status];
+  document.getElementById('tlTxt').textContent = fd.statusTxt;
+
+  document.getElementById('dName') && (document.getElementById('dName').textContent = fd.label);
+
+  buildMetrics(); buildBargraph(); buildQual();
+  const H2 = rulerEl.height / DPR;
+  rCtx.clearRect(0, 0, 54, H2); drawRuler(H2);
+}
+
+function buildMetrics() {
+  const fd = FD[cf];
+  const items = [
+    { l:'Vdc',    v:fd.vdc.toFixed(1)+' V',    c:cls(fd.vdc,18,12) },
+    { l:'Vpk AC', v:'±'+fd.vpk+' mV',           c:fd.vpk<100||fd.vpk>650?'err':fd.vpk<200?'wrn':'ok' },
+    { l:'Vpp',    v:fd.vpp+' mV',                c:fd.vpp<200?'err':fd.vpp<400?'wrn':'ok' },
+    { l:'Idle V.',v:fd.idle.toFixed(2)+' V',     c:cls(fd.idle,0.85,0.6) },
+    { l:'SNR',    v:fd.snr.toFixed(1)+' dB',     c:cls(fd.snr,15,10) },
+    { l:'Slope',  v:fd.slope.toFixed(1)+' V/µs', c:cls(fd.slope,1.2,0.8) },
+  ];
+  document.getElementById('mrow').innerHTML = items.map(m =>
+    `<div class="mc2"><div class="ml">${m.l}</div><div class="mv ${m.c}">${m.v}</div></div>`
+  ).join('');
+}
+
+function buildBargraph() {
+  const fd = FD[cf];
+  document.getElementById('bgDev').innerHTML = '';
+  ['PA.01','PA.02','PA.03','PA.04','PA.05'].forEach((a, i) => {
+    const v   = fd.bargraph[i];
+    const pct = Math.min(100, v/800*100);
+    const col  = v<150 ? '#ff4444' : v<350 ? '#f5a623' : '#00b85f';
+    const col2 = v<150 ? '#ff6666' : v<350 ? '#f5a623' : '#00e87a';
+    document.getElementById('bgDev').innerHTML +=
+      `<div class="bgcol"><div class="bgbw"><div class="bgb" style="height:${pct}%;background:${col};"></div></div>
+       <div class="bgv" style="color:${col2}">${v}mV</div><div class="bga">${a}</div></div>`;
+  });
+  document.getElementById('bgRef').innerHTML = `
+    <div style="position:absolute;top:${100-450/800*100}%;left:0;right:0;border-top:1px solid rgba(245,166,35,.45);font-size:9px;color:rgba(245,166,35,.7);padding-left:4px;font-family:monospace;">450mV</div>
+    <div style="position:absolute;top:${100-350/800*100}%;left:0;right:0;border-top:1px dashed rgba(0,184,95,.35);"></div>
+    <div style="position:absolute;top:${100-150/800*100}%;left:0;right:0;border-top:1px dashed rgba(255,68,68,.35);"></div>`;
+}
+
+function buildQual() {
+  const fd = FD[cf];
+  const params = [
+    {l:'Tensão DC',    p:fd.params.vdc},
+    {l:'Vpk AC',       p:fd.params.vpk},
+    {l:'Idle voltage', p:fd.params.idle},
+    {l:'SNR',          p:fd.params.snr},
+    {l:'Slope',        p:fd.params.slope},
+    {l:'Ausência ruído', p:fd.params.noise},
+  ];
+  document.getElementById('qualBars').innerHTML = params.map(p => {
+    const col = p.p<30 ? '#ff4444' : p.p<55 ? '#f5a623' : '#00b85f';
+    return `<div class="qi">
+      <div class="qh"><span>${p.l}</span><span style="color:${col};font-weight:600">${p.p}%</span></div>
+      <div class="qtr"><div class="qf" style="width:${p.p}%;background:${col};"></div></div>
+    </div>`;
+  }).join('');
+}
+
+// ── EVENTOS ───────────────────────────────────────────────────────────
+document.querySelectorAll('.fbtn').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.fbtn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    cf = b.dataset.fault;
+    updateMetrics();
+    autoExplain(cf);
+  });
+});
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.tc').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('tab-' + t.dataset.tab).classList.add('active');
+  });
+});
+document.getElementById('modeSelect').addEventListener('change', e => {
+  mode = e.target.value;
+  const m = {diff:'B−A Diferencial', a:'Linha A', b:'Linha B', ab:'A+B sobrepostos'};
+  document.getElementById('lblMode').textContent = m[mode];
+});
+document.getElementById('scaleSelect').addEventListener('change', e => {
+  scaleMV = parseFloat(e.target.value);
+  document.getElementById('lblScale').textContent = '±' + scaleMV + ' mV';
+  const H = rulerEl.height / DPR; rCtx.clearRect(0, 0, 54, H); drawRuler(H);
+});
+document.getElementById('zoomSlider').addEventListener('input', e => {
+  zoom = parseFloat(e.target.value);
+  document.getElementById('zoomVal').textContent = zoom.toFixed(1) + '×';
+});
+document.getElementById('noiseSlider').addEventListener('input', e => { noiseAdd = parseInt(e.target.value); });
+
+// Botões de velocidade
+function updateSpdLabel() {
+  const s = SPEEDS[spdIdx];
+  document.getElementById('spdVal').textContent = s < 1 ? s + '×' : s + '×';
+}
+document.getElementById('spdDown').addEventListener('click', () => {
+  if (spdIdx > 0) { spdIdx--; speed = SPEEDS[spdIdx]; updateSpdLabel(); }
+});
+document.getElementById('spdUp').addEventListener('click', () => {
+  if (spdIdx < SPEEDS.length-1) { spdIdx++; speed = SPEEDS[spdIdx]; updateSpdLabel(); }
+});
+document.getElementById('freezeBtn').addEventListener('click', () => {
+  frozen = !frozen;
+  const b = document.getElementById('freezeBtn');
+  b.textContent = frozen ? '▶ RUN' : '❚❚ FREEZE';
+  b.classList.toggle('frozen', frozen);
+  document.getElementById('lblTrig').textContent = frozen ? 'TRIG HOLD' : 'TRIG AUTO';
+  if (!frozen) render();
+});
+document.getElementById('aiIn').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); }
+});
+document.getElementById('aiIn').addEventListener('input', function() {
+  this.style.height = 'auto';
+  this.style.height = Math.min(this.scrollHeight, 100) + 'px';
+});
+window.addEventListener('resize', () => setSize());
+
+// ═══════════════════════════════════════════════════════════════════════
+// MOTOR IA — CLAUDE API
+// ═══════════════════════════════════════════════════════════════════════
+const SYS = `Você é um Engenheiro Sênior de Redes PROFIBUS PA com mais de 30 anos de experiência em campo, certificado pela PROFIBUS International (PI).
+
+ESPECIALIDADES:
+- Camada física MBP (Manchester Bus Powered) IEC 61158-2
+- Estrutura de telegrama PA: SYN idle → PREAMBLE → SD → DATA → ED → SYN
+- Osciloscopia: jitter, noise floor, slew rate, idle voltage, overshoot, reflexão, preamble
+- Ferramentas: ProfiTrace (Procentec), ADM Pepperl+Fuchs FieldConnex, FDH-1, PACTware
+- Topologia PA, balanço de potência, terminadores (100Ω + 1µF)
+- Comissionamento em plantas de processo (petroquímica, oil & gas, química fina)
+
+PARÂMETROS FÍSICOS REAIS — use sempre estes valores:
+- Bit period: 32 µs (31.25 kbps)
+- Corrente de modulação: ±9 mA
+- Impedância AC (2 terminadores paralelo): ~50 Ω
+- Vpk nominal: ±450 mV (= 9 mA × 50 Ω)
+- Tensão DC segmento: 9–32 V (típico 24–28 V)
+- Idle voltage com 2 terminações: ~1 V diferencial
+- SYN idle: ≥33 bits de corrente zero entre telegrams
+- Jitter máximo aceitável: < 3 µs
+- SNR mínimo: > 20 dB
+- Slew rate (slope): > 1.5 V/µs
+- Terminador PA: 100 Ω + 1 µF em série
+- Tronco PA máx: 1900 m | Stub máx: 120 m
+
+FORMATO: técnico, direto, como engenheiro em campo. Máx 5 parágrafos curtos. Para cada falha: (1) o que é fisicamente (2) como aparece no osciloscópio (3) causa raiz (4) como corrigir.`;
+
+let convHist = [];
+let isTyping = false;
+
+function addMsg(role, content, isHTML=false) {
+  const msgs = document.getElementById('aiMsgs');
+  const isU  = role === 'user';
+  const time = new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
+  const d    = document.createElement('div');
+  d.className = 'msg' + (isU ? ' msg-u' : '');
+  d.innerHTML = `<div class="mav mav-${isU?'u':'ai'}">${isU?'EU':'AI'}</div>
+    <div><div class="mb mb-${isU?'u':'ai'}">${isHTML ? content : esc(content)}</div>
+    <div class="mt">${time}</div></div>`;
+  msgs.appendChild(d);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function esc(t) {
+  return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+}
+function fmt(text) {
+  return text
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<span class="tag">$1</span>')
+    .replace(/\n/g, '<br>');
+}
+
+function showTyping() {
+  const msgs = document.getElementById('aiMsgs');
+  const d = document.createElement('div');
+  d.className = 'msg'; d.id = 'typingInd';
+  d.innerHTML = `<div class="mav mav-ai">AI</div>
+    <div class="typing"><div class="tdot"></div><div class="tdot"></div><div class="tdot"></div></div>`;
+  msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight;
+}
+function rmTyping() { const e = document.getElementById('typingInd'); if(e) e.remove(); }
+
+async function callClaude(msg) {
+  convHist.push({role:'user', content:msg});
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method:'POST',
+    headers:{
+      'Content-Type':'application/json',
+      'x-api-key':'COLE_SUA_CHAVE_AQUI',
+      'anthropic-version':'2023-06-01',
+      'anthropic-dangerous-direct-browser-access':'true'
+    },
+    body: JSON.stringify({
+      model:'claude-sonnet-4-20250514',
+      max_tokens:1000,
+      system:SYS,
+      messages:convHist
+    })
+  });
+  if (!r.ok) throw new Error('API ' + r.status);
+  const data  = await r.json();
+  const reply = data.content.map(c => c.type==='text' ? c.text : '').join('');
+  convHist.push({role:'assistant', content:reply});
+  return reply;
+}
+
+async function sendMsg() {
+  const inp = document.getElementById('aiIn');
+  const txt = inp.value.trim();
+  if (!txt || isTyping) return;
+  inp.value = ''; inp.style.height = 'auto';
+  document.getElementById('sendBtn').disabled = true;
+  isTyping = true;
+  addMsg('user', txt);
+  showTyping();
+  try {
+    const r = await callClaude(txt);
+    rmTyping(); addMsg('assistant', fmt(r), true);
+  } catch(e) {
+    rmTyping();
+    addMsg('assistant', '<span class="wtag">⚠ API não configurada</span> Adicione sua chave Anthropic no campo <span class="tag">x-api-key</span> do código fonte.', true);
+    console.error(e);
+  }
+  isTyping = false;
+  document.getElementById('sendBtn').disabled = false;
+}
+
+function askS(btn) {
+  document.getElementById('aiIn').value = btn.textContent;
+  sendMsg();
+}
+
+async function autoExplain(fault) {
+  if (isTyping || fault === 'ideal') return;
+  const fd = FD[fault];
+  const prompt = `Estou vendo no osciloscópio PROFIBUS PA: ${fd.ai_ctx}. Explique o fenômeno físico na camada MBP, como aparece na forma de onda e na estrutura do telegrama, a causa raiz e como corrigir em campo.`;
+  document.getElementById('sendBtn').disabled = true;
+  isTyping = true;
+  addMsg('user', '[Falha selecionada] ' + fd.label);
+  showTyping();
+  try {
+    const r = await callClaude(prompt);
+    rmTyping(); addMsg('assistant', fmt(r), true);
+  } catch(e) {
+    rmTyping();
+    addMsg('assistant', `<strong>${fd.label}</strong><br><br>Configure a chave da API Anthropic para análise técnica automática.`, true);
+  }
+  isTyping = false;
+  document.getElementById('sendBtn').disabled = false;
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────
+setSize();
+updateMetrics();
+render();
+</script>
+</body>
+</html>
